@@ -1,0 +1,54 @@
+/* Shadow-scoped. All colors follow the workbench theme. */
+.ax-usage {
+  --au-edge: var(--ax-sideBorder, color-mix(in srgb, currentColor 18%, transparent));
+  --au-hi: var(--ax-positive, var(--ax-teal, currentColor));
+  --au-sub: color-mix(in srgb, var(--ax-ink2, currentColor) 70%, var(--ax-ink, currentColor));
+  --au-track: color-mix(in srgb, var(--ax-ink, currentColor) 9%, transparent);
+  container-type: inline-size;
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 8px;
+  width: 100%; min-width: 0; color: var(--ax-ink, inherit);
+  font: 500 12px/1.45 var(--ax-label, system-ui); font-variant-numeric: tabular-nums;
+}
+.ax-usage, .ax-usage * { box-sizing: border-box }
+.ax-usage[hidden], .ax-usage [hidden] { display: none !important }
+.ax-usage .ax-usage-title { margin: 0; font: 650 14px/1.4 var(--ax-label, system-ui); color: inherit }
+.ax-usage .ax-usage-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px }
+.ax-usage .ax-usage-metric {
+  display: grid; min-width: 0; align-content: start; gap: 3px; padding: 9px 10px;
+  background: color-mix(in srgb, var(--ax-elev, var(--ax-bg, transparent)) 85%, transparent);
+  border: 1px solid var(--au-edge); border-radius: 10px;
+}
+.ax-usage .ax-usage-label, .ax-usage .ax-usage-range, .ax-usage .ax-usage-note,
+.ax-usage .ax-usage-axis { font: 500 11px/1.5 var(--ax-label, system-ui); color: var(--au-sub); overflow-wrap: anywhere }
+.ax-usage .ax-usage-number { font: 650 clamp(14px,4.9cqi,18px)/1.4 var(--ax-mono, monospace); letter-spacing: -.035em; overflow-wrap: anywhere }
+.ax-usage .ax-usage-range { font-variant-numeric: tabular-nums }
+.ax-usage .ax-usage-note { margin: 0 0 4px }
+.ax-usage .ax-usage-trend { height: 18px; display: flex; align-items: flex-end; gap: 2px; color: var(--au-sub); border-bottom: 1px solid var(--au-edge) }
+.ax-usage .ax-usage-hit { flex: 1; max-width: 12px; background: var(--au-hi); border-radius: 1px 1px 0 0; min-height: 1px }
+.ax-usage .ax-usage-meter { display: block; width: 100%; height: 7px; border: 0; margin: 1px 0; accent-color: var(--au-hi) }
+.ax-usage .ax-usage-meter::-webkit-meter-bar { border: 0; background: var(--au-track) }
+.ax-usage .ax-usage-meter::-webkit-meter-optimum-value { background: var(--au-hi) }
+.ax-usage .ax-usage-head, .ax-usage .ax-usage-axis { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap }
+.ax-usage .ax-usage-head { margin-top: 5px }
+.ax-usage .ax-usage-switch { display: flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--au-track) }
+.ax-usage .ax-usage-button, .ax-usage .ax-usage-bar {
+  appearance: none; display: flex; justify-content: center; align-items: center; margin: 0;
+  border: 0; box-shadow: none; background: transparent; cursor: pointer; color: inherit;
+  font: 600 11px/1.3 var(--ax-label, system-ui); padding: 4px 7px; min-height: 24px; min-width: 28px; border-radius: 6px;
+}
+.ax-usage .ax-usage-button[aria-pressed=true] { color: var(--ax-rowActiveInk, var(--ax-ink)); background: var(--ax-rowActiveBg, var(--ax-elev)) }
+.ax-usage .ax-usage-button:hover, .ax-usage .ax-usage-bar:hover { background-color: var(--au-track) }
+.ax-usage .ax-usage-button:focus-visible, .ax-usage .ax-usage-bar:focus-visible { outline: 2px solid var(--au-hi); outline-offset: 1px }
+.ax-usage .ax-usage-chart {
+  display: flex; height: 88px; padding-top: 5px; gap: 0;
+  border-bottom: 1px solid var(--au-edge);
+  background: repeating-linear-gradient(to top, var(--au-track) 0 1px, transparent 1px 25%);
+}
+.ax-usage .ax-usage-bar { flex: 1 1 0; min-width: 0; height: 100%; padding: 0 2px; align-items: flex-end; border-radius: 3px }
+.ax-usage .ax-usage-fill { width: 100%; max-width: 26px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--au-hi) 60%, transparent) }
+.ax-usage .ax-usage-bar[aria-pressed=true] .ax-usage-fill { background: var(--au-hi) }
+.ax-usage .ax-usage-detail { font: 600 12px/1.45 var(--ax-mono, monospace); overflow-wrap: anywhere }
+@container (min-width: 570px) {
+  .ax-usage .ax-usage-grid:first-of-type { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .ax-usage .ax-usage-grid:first-of-type .ax-usage-number { font-size: 15px }
+}

@@ -1,0 +1,6 @@
+# Release manifests hash exact bytes, including upstream LF and CRLF variants.
+# Never rewrite on add/checkout (including when core.autocrlf is enabled).
+* -text
+*.png binary
+*.woff2 binary
+*.zip binary

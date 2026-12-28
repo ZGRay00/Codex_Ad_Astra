@@ -1,0 +1,211 @@
+// Local optional Windows launcher. No hook, socket, simulated input or process termination.
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+internal static class Resident {
+    static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
+    // A single owner per Windows session, but private control events for each install.
+    const string Owner = @"Local\CodexPrismAstraR10-owner";
+    static readonly string Prefix = ControlPrefix();
+    static string ControlPrefix() {
+        using(var sha=System.Security.Cryptography.SHA256.Create())
+            return @"Local\CodexPrismAstraR102-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(Root.ToUpperInvariant()))) + "-";
+    }
+    const string Family = "OpenAI.Codex_2p2nqsd0c76g0";
+    static readonly int Session = Process.GetCurrentProcess().SessionId;
+    static bool Flag(string name) { return File.Exists(Path.Combine(Root, name)); }
+    static bool Enabled { get { return Flag(".prism-auto.enabled"); } }
+    static bool Maintenance { get { return Flag(".prism-maint.lock") || Flag(".prism-maint.pending"); } }
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern int GetPackageFamilyName(IntPtr process, ref int size, StringBuilder family);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern SafeFileHandle CreateFile(string name,uint access,uint share,IntPtr attributes,uint disposition,uint flags,IntPtr template);
+    [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetFileInformationByHandle(SafeFileHandle file,int type,ref int info,uint size);
+    // Verify and retire only the same exclusively held dead PID record. Never delete by name.
+    static bool CanStart() {
+        if (Maintenance) return false;
+        string file=Path.Combine(Root,".daemon.pid");
+        if (!File.Exists(file)) return true;
+        if ((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0) return false;
+        using(var handle=CreateFile(file,0x80010000,0,IntPtr.Zero,3,0x00200000,IntPtr.Zero)) {
+            if(handle.IsInvalid)return false;
+            using(var stream=new FileStream(handle,FileAccess.Read)) {
+                if(stream.Length>16)return false;
+                byte[] data=new byte[stream.Length]; if(stream.Read(data,0,data.Length)!=data.Length)return false;
+                int pid; string s=Encoding.ASCII.GetString(data).TrimEnd('\r','\n');
+                if(s.Length!=0) {
+                    if(!int.TryParse(s,out pid)||pid<=0||s!=pid.ToString())return false;
+                    try { using(var old=Process.GetProcessById(pid)) {
+                        if (!old.HasExited) {
+                            // A PID recycled after reboot is not the owner. Use the held file's timestamp.
+                            long written; if(!GetFileTime(handle,IntPtr.Zero,IntPtr.Zero,out written) || old.StartTime.ToUniversalTime() <= DateTime.FromFileTimeUtc(written).AddSeconds(3))return false;
+                        }
+                    } } catch(ArgumentException) {} // no such PID
+                } else {
+                    long written; if(!GetFileTime(handle,IntPtr.Zero,IntPtr.Zero,out written)||DateTime.UtcNow<DateTime.FromFileTimeUtc(written).AddSeconds(10))return false;
+                }
+                int delete=1; return SetFileInformationByHandle(handle,4,ref delete,4);
+            }
+        }
+    }
+    [DllImport("kernel32.dll")] static extern bool GetFileTime(SafeFileHandle h,IntPtr create,IntPtr read,out long write);
+    static bool IsHost(Process p) {
+        if(p.SessionId!=Session)return false;
+        int cap=256;var family=new StringBuilder(cap);
+        return GetPackageFamilyName(p.Handle,ref cap,family)==0 && family.ToString()==Family &&
+            p.MainModule.FileName.EndsWith(@"\app\ChatGPT.exe",StringComparison.OrdinalIgnoreCase);
+    }
+    // A packaged app and a normal .lnk otherwise occupy separate taskbar buttons.
+    // Use documented, transient window properties only. Never change a nonempty ID.
+    static string group;
+    delegate bool EachWindow(IntPtr hwnd,IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow fn,IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out int pid);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder name,int n);
+    static void GroupWindows(bool restore) {
+        if(group==null)return;
+        var ids=new System.Collections.Generic.HashSet<int>();
+        foreach(var p in Process.GetProcessesByName("ChatGPT"))using(p){try{ids.Add(p.Id);}catch{}}
+        if(ids.Count==0)return;
+        EnumWindows(delegate(IntPtr h,IntPtr ignored) {
+            try {
+                var name=new StringBuilder(80);int id;
+                if(GetWindowThreadProcessId(h,out id)==0 || !ids.Contains(id) || GetClassName(h,name,80)==0 || name.ToString()!="Chrome_WidgetWin_1")return true;
+                using(var p=Process.GetProcessById(id)) {
+                    if(!p.ProcessName.Equals("ChatGPT",StringComparison.OrdinalIgnoreCase)||!IsHost(p)||p.HasExited)return true;
+                    int check;if(GetWindowThreadProcessId(h,out check)!=0 && check==id)SetGroup(h,restore);
+                }
+            }catch{} // grouping is optional; do not interrupt a launch or a task
+            return true;
+        },IntPtr.Zero);
+    }
+    [StructLayout(LayoutKind.Sequential, Pack=4)] struct Key { public Guid fmt; public uint id; }
+    [StructLayout(LayoutKind.Explicit, Size=24)] struct Value { [FieldOffset(0)] public ushort type; [FieldOffset(8)] public IntPtr p; }
+    [ComImport,Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface Store {
+        void GetCount(out uint n); void GetAt(uint n,out Key k); void GetValue(ref Key key,out Value value); void SetValue(ref Key key,ref Value value); void Commit();
+    }
+    [DllImport("shell32.dll",PreserveSig=false)] static extern void SHGetPropertyStoreForWindow(IntPtr hwnd,ref Guid iid,[MarshalAs(UnmanagedType.Interface)]out Store store);
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref Value v);
+    static void SetGroup(IntPtr hwnd,bool restore) {
+        Guid iid=typeof(Store).GUID;Store store;SHGetPropertyStoreForWindow(hwnd,ref iid,out store);
+        try {
+            var key=new Key{fmt=new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"),id=5};Value old;store.GetValue(ref key,out old);
+            try {if(restore ? old.type!=31 || Marshal.PtrToStringUni(old.p)!=group : old.type!=0)return;}
+            finally {PropVariantClear(ref old);}
+            var v=new Value();if(!restore){v.type=31;v.p=Marshal.StringToCoTaskMemUni(group);}
+            try {store.SetValue(ref key,ref v);store.Commit();}finally{PropVariantClear(ref v);}
+        }finally{Marshal.ReleaseComObject(store);}
+    }
+    static bool Present() {
+        foreach(var p in Process.GetProcessesByName("ChatGPT"))using(p) {
+            try { if(IsHost(p))return true; }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){return true;}
+        }
+        return false;
+    }
+    static void Activate() {
+        // Shell activation uses the registered family, not a version-specific WindowsApps path.
+        Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"shell:AppsFolder\\"+Family+"!App"){UseShellExecute=false});
+    }
+    static string lastStatus;
+    static void Report(string code) {
+        if(code==lastStatus)return;
+        lastStatus=code;
+        try{File.WriteAllText(Path.Combine(Root,".prism-auto.status"),DateTime.UtcNow.ToString("s")+"Z "+code);}catch{}
+    }
+    static Process child;
+    static int failures;
+    static bool ready, present;
+    static DateTime nextStart, nextSample, nextProbe, childAt, nextWake, openUntil;
+    static readonly ConcurrentQueue<string> messages=new ConcurrentQueue<string>();
+    static void Send(string line) { if(child!=null && !child.HasExited)child.StandardInput.WriteLine(line); }
+    static void StartChild() {
+        var psi=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"nodejs\node.exe"),@"bin\resident.cjs --supervised") {
+            WorkingDirectory=Root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true };
+        // Explorer can pass case-duplicate environment names. Do not materialize the
+        // .NET Framework EnvironmentVariables dictionary (throws on such duplicates).
+        Environment.SetEnvironmentVariable("NODE_OPTIONS",null,EnvironmentVariableTarget.Process);
+        Environment.SetEnvironmentVariable("NODE_PATH",null,EnvironmentVariableTarget.Process);
+        var p=new Process{StartInfo=psi};
+        p.OutputDataReceived+=delegate(object sender,DataReceivedEventArgs args){if(args.Data!=null&&sender==child)messages.Enqueue(args.Data);};
+        child=p; ready=false; childAt=DateTime.UtcNow;nextProbe=nextSample=DateTime.MinValue;
+        try{p.Start();p.BeginOutputReadLine();p.BeginErrorReadLine();}catch{child=null;p.Dispose();throw;}
+    }
+    // No Windows or taskbar icon. The only launch authority is an explicit shortcut
+    // request, never a login, restart, elapsed timer or disappearing host.
+    static void Tick() {
+        DateTime now=DateTime.UtcNow;
+        if(child!=null && child.HasExited) {
+            Report("NODE_EXIT_"+child.ExitCode);child.Dispose();child=null;ready=false;
+            if((now-childAt).TotalSeconds>45)failures=0;
+            nextStart=now.AddSeconds(Math.Min(60,1<<Math.Min(6,failures++)));
+        }
+        if(child==null) {
+            if(now<nextStart)return;
+            nextStart=now.AddSeconds(3);
+            if(!CanStart()){Report("LOCKED");return;}
+            StartChild();return;
+        }
+        string msg;
+        while(messages.TryDequeue(out msg)) {
+            if(msg=="READY")ready=true;
+            if(msg.StartsWith("GROUP Microsoft.AutoGenerated.")) {
+                Guid parsed;
+                if(Guid.TryParseExact(msg.Substring("GROUP Microsoft.AutoGenerated.".Length),"B",out parsed))group=msg.Substring(6);
+            }
+            if(msg=="READY"||msg=="BRIDGE"||msg=="WAIT"||msg=="NATIVE"||msg=="BUSY"||msg=="STARTING")Report(msg);
+        }
+        if(!ready||Maintenance)return;
+        bool click=openUntil>now && now>=nextWake;
+        if(!click && now<nextSample)return;
+        nextSample=now.AddSeconds(2);
+        bool seen=Present();
+        if(seen) {
+            if(!present){Send("present");nextProbe=DateTime.MinValue;}
+            if(!click)GroupWindows(false);
+            if(now>=nextProbe){Send("probe");nextProbe=now.AddSeconds(15);}
+        } else if(present)Report("IDLE");
+        present=seen;
+        if(!click)return;
+        openUntil=DateTime.MinValue;nextWake=now.AddMilliseconds(1250);
+        if(seen)Activate();else Send("open");
+    }
+    static int Main(string[] args) {
+        if(args.Length!=1)return 2;
+        string mode=args[0];
+        if(mode=="--stop"||mode=="--status") {
+            try{using(var e=EventWaitHandle.OpenExisting(Prefix+"stop")){if(mode=="--stop")e.Set();return 0;}}catch(WaitHandleCannotBeOpenedException){return 3;}
+        }
+        // Windows retains user pins after uninstalling our login shortcuts.
+        if(!Enabled && mode=="--open" && !Maintenance){try{Activate();return 0;}catch{return 2;}}
+        if(!Enabled || (mode!="--open" && mode!="--watch" && mode!="--recover"))return 2;
+        // Create the request event before acquiring the mutex: login and a double
+        // click may race, and either instance can own the receiver.
+        using(var open=new EventWaitHandle(false,EventResetMode.AutoReset,Prefix+"open"))
+        using(var mutex=new Mutex(false,Owner)) {
+            bool owner=false;
+            try{owner=mutex.WaitOne(mode=="--recover"?4000:0);}catch(AbandonedMutexException){owner=true;}
+            if(mode=="--open")open.Set();
+            if(!owner)return 0;
+            using(var stop=new EventWaitHandle(false,EventResetMode.AutoReset,Prefix+"stop")) {
+                var events=new WaitHandle[]{stop,open};
+                try {
+                    while(Enabled) {
+                        int signal=WaitHandle.WaitAny(events,child!=null && ready ? 400 : 100);
+                        if(signal==0||!Enabled)break;
+                        if(signal==1 && DateTime.UtcNow>=nextWake)openUntil=DateTime.UtcNow.AddSeconds(10);
+                        try{Tick();}catch(Exception ex){Report(ex.GetType().Name+"_"+ex.HResult);}
+                    }
+                }finally{
+                    try{GroupWindows(true);}catch{}
+                    try{Send("stop");if(child!=null)child.WaitForExit(4000);}catch{}
+                    if(child!=null)child.Dispose();mutex.ReleaseMutex();
+                }
+            }
+        }
+        return 0;
+    }
+}

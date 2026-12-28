@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'">
+<title>Isolated Astra visual contracts</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font:14px/1.55 'Microsoft YaHei UI',sans-serif}
+#root{height:100vh;display:grid;grid-template:42px minmax(0,1fr)/250px minmax(0,1fr);gap:12px;padding:0 12px 12px}
+header{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:0 14px}header h1{font-size:15px;margin:0}header small{margin-left:auto}
+button{background:transparent;font:inherit;color:inherit;border:0;cursor:pointer}nav{padding:16px;overflow:auto}
+nav button,nav a{display:block;width:100%;text-decoration:none;cursor:pointer;text-align:left;padding:8px 13px;margin-bottom:6px}
+nav [role=group]{padding-left:9px}nav [aria-expanded],nav h2{padding:12px 4px 5px;margin:16px 0 4px;font-size:14px}
+nav kbd,nav time,.codebar button{float:right;font-size:12px}main{display:flex;flex-direction:column;padding:0 14px 15px;min-width:0;min-height:0}
+.timeline{overflow:auto;flex:1}article,.ComposerLayoutRoot{width:min(100%,740px);margin:auto;min-width:0}article{padding:24px 6px}
+[data-testid=user-message]{width:fit-content;margin-left:auto}article h2{font-size:21px;margin:20px 0 10px}article p{margin:10px 0}
+.codebar,summary{padding:8px 14px;font-size:14px;cursor:pointer}.codebar button{font:12px system-ui; background:#ddd;color:#141414;border-radius:4px}
+pre{margin:0;padding:12px 15px;overflow:auto;font-size:13px;line-height:1.6}details{margin:15px 0 0;padding-bottom:10px}details pre{margin:0 10px}
+summary time{float:right} .ComposerLayoutRoot{display:flex;flex-direction:column}.ProseMirror{padding:18px;outline:none}.ComposerLayoutFooter{display:flex;gap:10px;padding:0 14px 10px}.FooterActions{margin-left:auto}.run{background:#333;color:#fafafa;border-radius:50%;width:28px;height:28px}
+.probes{display:none}.probes pre,.probes code,.probes h2,.probes p{color:rgb(12,34,56);font-family:serif;background-color:rgb(239,241,243);box-shadow:none}
+@media(max-width:800px){#root{grid-template-columns:minmax(0,1fr);padding:0 5px 6px}nav,header small{display:none}main{padding:0 6px 6px}.ComposerLayoutFooter{padding:0 6px 6px;gap:3px}}
+/* Native geometry fixture. Only structural measurements; no real titles. */
+nav #section{display:flex;width:212px;max-width:100%;height:25px;padding:0;margin:14px 0 6.5px;line-height:21px}
+nav #section>button{display:flex;flex:1 1 0%;min-width:0;width:auto;align-items:center;gap:4px;padding:2px 4px;margin:0 0 0 -4px}
+nav #section span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav #section svg{flex:none;width:14px;height:14px}
+nav #nativeProject{display:flex;align-items:center;gap:7px;height:30px;border-radius:10px;margin:0 -6px 6px;padding:0 6px;cursor:pointer}
+nav #nativeProject:hover{background-color:rgba(127,127,127,.12)}
+</style></head>
+<body><div id="root"><header>◫　‹　› <h1>Telemetry　/　遥测校验</h1><small>LOCAL　·　OFFLINE FIXTURE</small></header>
+<nav role="navigation"><button data-app-action-new-thread>＋ 新建对话 <kbd>Ctrl N</kbd></button>
+<div data-app-action-sidebar-scroll>
+<h2 id="section"><button aria-expanded="true"><span>项目</span><span hidden></span><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor"/></svg></button></h2>
+<div id="nativeProject" data-app-action-sidebar-project-row data-app-action-sidebar-project-id="demo" role="button" tabindex="0" aria-expanded="true"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3h5l2 2h6v8h-13z" stroke="currentColor" fill="none"/></svg>空间站</div>
+<div data-app-action-sidebar-project-group><button id="project" data-app-action-sidebar-project-header aria-expanded="true">⌄　orbit-lab</button>
+<div role="group"><button id="a" data-app-action-sidebar-thread-row data-app-action-sidebar-thread-active="true"><span data-thread-title-trigger>极轨遥测校验</span><time>3m</time></button>
+<button id="b" data-testid="conversation-row-sidebar" aria-selected="false">生成轨迹快照 <time>1h</time></button>
+<button data-app-action-sidebar-thread-row>导出星表</button></div></div>
+<button id="legacyProject" data-interactive-row-button aria-expanded="false">›　ground-station</button>
+<h2>归档</h2><a id="archive" href="#archive" data-sidebar-archive-thread-id="mock" aria-current="false">整理测站时区 <time>2d</time></a>
+<button id="menu" data-interactive-row-button aria-expanded="false" aria-haspopup="menu">更多操作</button>
+</div></nav>
+<main><section class="timeline" data-app-action-timeline-scroll><article>
+<div data-conversation-role="user"><div data-testid="user-message">把遥测序列归一化到 UTC，并检查跨日时的采样间隔。</div></div>
+<div data-conversation-role="assistant"><div class="MarkdownRoot-local">
+<h2 id="title">01　/　UTC 时间基准</h2>
+<p id="body" class="markdown-prose-text">时间戳改用 <code>epoch</code> 毫秒。测试覆盖了午夜边界，采样间隔仍为 <strong>5 秒</strong>。<a href="#result">查看结果</a></p>
+<div data-code-block id="code"><div class="codebar CodeBlockHeader-fixture" id="codebar">TypeScript　/　sample.ts <button id="copy">复制</button></div>
+<pre id="fence"><code>const delta = samples.at(-1).utc - samples.at(-2).utc;
+assert.equal(delta, 5_000);</code></pre></div></div></div>
+<div data-transcript-key="fixture"><details open data-tool-call id="tool" data-status="completed"><summary>运行命令　/　node --test <time>0.46 s</time></summary>
+<div data-testid="terminal-output"><pre id="terminal">$ node --test utc.spec.mjs
+✓  Midnight rollover　23:59:55 → 00:00:00
+✓  UTC spacing　　　  5000 ms</pre></div></details></div>
+<div data-history-message-id="legacy"><div class="markdown"><p id="result">两项均已通过。可在 <kbd>UTC</kbd> 模式下继续回放。</p></div></div>
+<div class="probes" data-transcript-key="probes">
+<div class="prose"><pre id="legacyFence">legacy</pre></div><div class="ToolCallCard-fixture" id="legacyTool"><pre data-command-output id="legacyTerminal">terminal</pre></div>
+<div class="monaco-editor"><div class="markdown"><pre data-command-output>model</pre><code>x</code><h2>Editor</h2></div></div>
+<div class="cm-editor"><pre data-terminal-output>cm</pre></div><div class="xterm"><pre data-terminal-output>shell</pre></div>
+<div role="dialog"><pre>modal</pre></div><div role="menu"><code>menu</code></div><div data-cx-prism-ignore><code>plugin</code></div>
+<div contenteditable="true" class="MarkdownRoot-embedded"><p class="markdown-prose-text">Editable</p><code>edit</code></div>
+<button><code>control</code></button><div role="toolbar"><code>toolbar</code></div><pre class="shiki"><code>token</code></pre>
+<pre style="background:#181818;color:#ededed" id="inlineSyntax">token</pre></div>
+</article></section>
+<div class="ComposerLayoutRoot"><div class="ClippedBody"><div class="ProseMirror" contenteditable="true">继续校验下一条轨迹</div>
+<div class="ComposerLayoutFooter"><button>＋</button><button>默认权限 ⌄</button><div class="ms-auto FooterActions"><button type="button" class="run" aria-label="停止">■</button></div></div></div></div>
+</main></div></body></html>

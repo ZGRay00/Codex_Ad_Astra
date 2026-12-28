@@ -1,0 +1,29 @@
+[
+  {
+    "package": "@fontsource-variable/jetbrains-mono",
+    "version": "5.3.1",
+    "license": "OFL-1.1",
+    "url": "https://registry.npmjs.org/@fontsource-variable/jetbrains-mono/-/jetbrains-mono-5.3.1.tgz",
+    "integrity": "sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==",
+    "file": "jetbrains-mono-latin-wght-normal.woff2",
+    "sha256": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e"
+  },
+  {
+    "package": "@fontsource-variable/saira",
+    "version": "5.3.1",
+    "license": "OFL-1.1",
+    "url": "https://registry.npmjs.org/@fontsource-variable/saira/-/saira-5.3.1.tgz",
+    "integrity": "sha512-bryeUeS7jdNZqt70K0DuigSiZorfhnBtpCdR0gAgBlf1eOYUYwGA3gJVpQHoKRXj/rwv5KWKrlDU+r7YmNcOng==",
+    "file": "saira-latin-wdth-normal.woff2",
+    "sha256": "d5f1ee1ce85a2f6611d76bcd98738132f4706b099dc167f02c2093a1ec5eb975"
+  },
+  {
+    "package": "@fontsource-variable/tektur",
+    "version": "5.3.1",
+    "license": "OFL-1.1",
+    "url": "https://registry.npmjs.org/@fontsource-variable/tektur/-/tektur-5.3.1.tgz",
+    "integrity": "sha512-3zO6QUJZTA7l1ggZRAfnwEAm+nZPyCr6atdUxO8HWvrHcQ8aMfJePW/Z0itdgWq8jyPWfcmeYkenMzpULjGQ+w==",
+    "file": "tektur-latin-wdth-normal.woff2",
+    "sha256": "19d3beb395906c32f206c82d01580e993d257a8872277e254b97c6ca96a64dc1"
+  }
+]
