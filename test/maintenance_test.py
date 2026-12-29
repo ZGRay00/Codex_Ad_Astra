@@ -31,6 +31,14 @@ V101_RECEIPTS = {"v1.0.1": None, **{
     f"v1.0.1-{origin}": f"v1.0.1:{origin}:{V101_PIN}".encode("ascii")
     for origin in ("R9", "R13", "R13-legacy", *V100_RECEIPTS)
 }}
+V102_FULL = "f6277a7513a97e13862136502daae4f3014cab91600e8225e7bc71a5279a4e93"
+V102_DELTA = "413c74330accb7187242054d58a0f927c501506de037e2cd0c586b17123ce6e2"
+V102_RECEIPTS = {"v1.0.2": None, **{
+    f"v1.0.2-{origin}": f"v1.0.2:{origin}:{V102_FULL}".encode("ascii")
+    for origin in ("R9", "R13", "R13-legacy", *V100_RECEIPTS, *V101_RECEIPTS)
+}, **{
+    f"v1.0.2-d-{origin}": f"v1.0.2:{origin}:{V102_DELTA}".encode("ascii") for origin in V101_RECEIPTS
+}}
 ADDITIONS = {"src/daemon/releases.cjs", "test/releases.test.mjs"}
 AUTO_SOURCE = {
     "Install-Prism.cmd", "Uninstall-Prism.cmd", "Prism-Auto.cmd", "PrismResident.cs",
@@ -47,7 +55,7 @@ def populate(root, files):
 
 
 def synthetic_release():
-    files = {name: b"synthetic v1.0.2/" + name.encode() for name in TARGET_NAMES}
+    files = {name: b"synthetic v1.0.3/" + name.encode() for name in TARGET_NAMES}
     for name in files:
         if name.endswith((".js", ".cjs", ".mjs")):
             files[name] = b"throw new Error('must not run'); // " + name.encode()
@@ -57,7 +65,7 @@ def synthetic_release():
             files[name] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
         elif name.endswith(".json"):
             files[name] = b"{}"
-    files["package.json"] = m.canonical({"name": "codex-prism-astra", "version": "1.0.2"})
+    files["package.json"] = m.canonical({"name": "codex-prism-astra", "version": "1.0.3"})
     files["src/runtime/fonts/provenance.json"] = m.canonical([
         {"file": Path(k).name, "sha256": m.digest(v)} for k, v in sorted(files.items()) if k.endswith(".woff2")])
     return files
@@ -77,7 +85,13 @@ class PublicBaseline(unittest.TestCase):
         # Fingerprint independently taken from the public source / v2 payload, not the test fixtures.
         self.assertEqual(m.digest(m.canonical(m.V100)),
                          "1ba6ca3eacc33ecdf79d8199f1dd510c7ae665f7d3539a62faf4b0fd07651896")
-        self.assertEqual(set(m.origins()), {"R9", "R13", "R13-legacy"} | V100_RECEIPTS.keys() | V101_RECEIPTS.keys())
+        self.assertEqual(set(m.origins()), {"R9", "R13", "R13-legacy"} | V100_RECEIPTS.keys() | V101_RECEIPTS.keys() | V102_RECEIPTS.keys())
+        self.assertEqual(m.V102_ZIP, "3d63efe3865bcbffa91a61c88274893374989205cb5b025a4887102252db9415")
+        self.assertEqual((m.V102_UPDATE, m.V102_DELTA), (V102_FULL, V102_DELTA))
+        self.assertEqual(m.digest(m.canonical(m.V102)), "4b819fb428c45ff21f65549898a0bee6c92bdce91f683924b6dbf7fb94451674")
+        for origin, receipt in V102_RECEIPTS.items():
+            self.assertEqual(m.origins()[origin], ("v1.0.2", m.V102, receipt))
+            self.assertLessEqual(len(b"rollback:" + m.install_tag(origin, "a" * 64)), 128)
         for origin, receipt in V101_RECEIPTS.items():
             self.assertEqual(m.origins()[origin], ("v1.0.1", m.V101, receipt))
             self.assertLessEqual(len(b"rollback:" + m.install_tag(origin, "a" * 64)), 128)
@@ -101,6 +115,10 @@ class Maintenance(unittest.TestCase):
             "package.json": m.canonical({"name": "codex-prism-astra", "version": "1.0.1"}),
             "README.md": b"previous docs", "prism_maintenance.py": b"# previous maintenance tool",
         }
+        self.v102 = self.new | {
+            "package.json": m.canonical({"name": "codex-prism-astra", "version": "1.0.2"}),
+            "README.md": b"v102 docs", "src/runtime/astra-skin.css": b"/* v102 */",
+        }
         self.v100 = self.v101 | {
             "package.json": m.canonical({"name": "codex-prism-astra", "version": "1.0.0"}),
             "README.md": b"old docs", "prism_maintenance.py": b"# original maintenance tool",
@@ -111,7 +129,7 @@ class Maintenance(unittest.TestCase):
                      "PrismResident.exe": b"unmanaged binary", "bin/custom.cjs": b"local",
                      ".gitignore": b"user git", ".gitattributes": b"custom", "private-proxy.json": b"private"}
         populate(self.root, self.old | self.user)
-        for attr, images in (("BASE", self.old), ("R13", self.public), ("V100", self.v100), ("V101", self.v101)):
+        for attr, images in (("BASE", self.old), ("R13", self.public), ("V100", self.v100), ("V101", self.v101), ("V102", self.v102)):
             baseline = patch.object(m, attr, m.hashes(images))
             baseline.start()
             self.addCleanup(baseline.stop)
@@ -146,7 +164,7 @@ class Maintenance(unittest.TestCase):
         self.assertEqual(m.MAX_ENTRIES, 144)
         self.assertLessEqual(len(self.new) + 1, m.MAX_ENTRIES)
         m.maintain("backup", self.root)
-        self.assertIn("已更新至 v1.0.2", self.run_op("update"))
+        self.assertIn("已更新至 v1.0.3", self.run_op("update"))
         self.state(self.new)
         self.assertIn("无需", self.run_op("update"))
         self.user["config.json"] = b"also preserve post-update edits"
@@ -161,7 +179,7 @@ class Maintenance(unittest.TestCase):
         for path in backups:
             old = "R9" in path.name
             files = self.old if old else self.new
-            self.assertEqual(m.unpack(path.read_bytes(), "backup-R9" if old else "backup-v1.0.2", m.hashes(files)), files)
+            self.assertEqual(m.unpack(path.read_bytes(), "backup-R9" if old else "backup-v1.0.3", m.hashes(files)), files)
         self.run_op("update")
         self.state(self.new)
 
@@ -170,7 +188,7 @@ class Maintenance(unittest.TestCase):
         legacy_backup = self.root / "Prism-backup-R9-legacy.zip"
         legacy_backup.write_bytes(b"leave alone")
         self.assertIn("R13", self.run_op("preflight"))
-        self.assertFalse(list(self.root.glob("Prism-backup-*-v4-*.zip")))
+        self.assertFalse(list(self.root.glob("Prism-backup-*-v5-*.zip")))
         self.assertIn("R13", m.maintain("backup", self.root))
         for legacy in (False, True):
             if legacy:
@@ -183,7 +201,7 @@ class Maintenance(unittest.TestCase):
             self.assertIn("R13", self.run_op("rollback"))
             self.state(self.public, m.LEGACY_RECEIPT if legacy else None)
         self.assertEqual(legacy_backup.read_bytes(), b"leave alone")
-        self.assertEqual(len(list(self.root.glob("Prism-backup-*-v4-*.zip"))), 2)
+        self.assertEqual(len(list(self.root.glob("Prism-backup-*-v5-*.zip"))), 2)
 
     def test_v100_all_receipts_roundtrip_and_old_backups_preserved(self):
         populate(self.root, self.v100)
@@ -195,21 +213,21 @@ class Maintenance(unittest.TestCase):
             with self.subTest(origin=origin):
                 if prior is not None:
                     receipt.write_bytes(prior)
-                self.assertIn("v1.0.0 → v1.0.2", self.run_op("preflight"))
+                self.assertIn("v1.0.0 → v1.0.3", self.run_op("preflight"))
                 self.state(self.v100, prior)
                 self.assertIn("v1.0.0", m.maintain("backup", self.root))
-                self.assertIn("已更新至 v1.0.2（原 v1.0.0", self.run_op("update"))
-                self.assertEqual(receipt.read_bytes(), f"v1.0.2:{origin}:{self.pin}".encode("ascii"))
+                self.assertIn("已更新至 v1.0.3（原 v1.0.0", self.run_op("update"))
+                self.assertEqual(receipt.read_bytes(), f"v1.0.3:{origin}:{self.pin}".encode("ascii"))
                 self.assertIn("无需更新", self.run_op("update"))
-                self.assertIn("v1.0.2", self.run_op("backup"))
+                self.assertIn("v1.0.3", self.run_op("backup"))
                 self.state(self.new)
                 self.assertIn("已回滚至 v1.0.0", self.run_op("rollback"))
                 self.assertIn("无需回滚", self.run_op("rollback"))
                 self.state(self.v100, prior)
                 self.assertEqual(m.snapshot(self.root, old_backups), old_backups)
-        self.assertEqual(len(list(self.root.glob("Prism-backup-*-v4-*.zip"))), 2)
+        self.assertEqual(len(list(self.root.glob("Prism-backup-*-v5-*.zip"))), 2)
         self.assertEqual(m.backup(self.root, "v1.0.0", m.V100), self.v100)
-        self.assertEqual(m.backup(self.root, "v1.0.2", m.hashes(self.new)), self.new)
+        self.assertEqual(m.backup(self.root, "v1.0.3", m.hashes(self.new)), self.new)
 
     def use_delta(self):
         self.package.write_bytes(self.delta)
@@ -236,14 +254,14 @@ class Maintenance(unittest.TestCase):
                 self.assertEqual((self.root / m.INSTALLED).read_bytes(), m.install_tag(origin, self.pin))
                 self.state(self.new)
                 self.assertIn("无需更新", self.run_op("update"))
-                self.assertIn("v1.0.2", self.run_op("backup"))
+                self.assertIn("v1.0.3", self.run_op("backup"))
                 with self.assertRaises(m.Refused):
                     m.maintain("rollback", self.root, full, m.digest(self.raw))
                 self.assertIn("回滚至 v1.0.1", self.run_op("rollback"))
                 self.state(self.v101, prior)
         self.assertEqual(old.read_bytes(), b"old format, leave alone")
         self.assertEqual(m.backup(self.root, "v1.0.1", m.V101), self.v101)
-        self.assertEqual(m.backup(self.root, "v1.0.2", m.hashes(self.new)), self.new)
+        self.assertEqual(m.backup(self.root, "v1.0.3", m.hashes(self.new)), self.new)
 
     def test_delta_refuses_wrong_origin_drift_conflicts_and_wrong_receipt(self):
         self.use_delta()
@@ -269,6 +287,30 @@ class Maintenance(unittest.TestCase):
         self.assertFalse(list(self.root.glob("Prism-backup-*.zip")))
         self.state(self.v101)
         with patch.object(m, "__file__", str(self.root / "prism_maintenance.py")), self.assertRaisesRegex(m.Refused, "目录外"):
+            self.run_op("preflight")
+
+    def test_v102_delta_and_full_receipts(self):
+        populate(self.root, self.v102)
+        self.use_delta()
+        with self.assertRaises(m.Refused):
+            self.run_op("preflight")
+        delta = m.archive({k: v for k, v in self.new.items() if self.v102[k] != v}, "delta102")
+        self.assertEqual(m.read_archive(delta)[1], "v1.0.2")
+        for origin in ("v1.0.2", "v1.0.2-R9", "v1.0.2-v1.0.1", "v1.0.2-d-v1.0.1-v1.0.0-R13-legacy"):
+            prior = V102_RECEIPTS[origin]
+            if prior:
+                (self.root / m.INSTALLED).write_bytes(prior)
+            for raw in (self.raw, delta):
+                self.package.write_bytes(raw)
+                self.pin = m.digest(raw)
+                self.assertIn("预检通过", self.run_op("preflight"))
+                self.assertIn("原 v1.0.2", self.run_op("update"))
+                self.assertEqual((self.root / m.INSTALLED).read_bytes(), m.install_tag(origin, self.pin))
+                self.state(self.new)
+                self.assertIn("回滚至 v1.0.2", self.run_op("rollback"))
+                self.state(self.v102, prior)
+        (self.root / m.INSTALLED).write_bytes(f"v1.0.2:R9:{V102_DELTA}".encode())
+        with self.assertRaises(m.Refused):
             self.run_op("preflight")
 
     def test_delta_both_directions_interrupted(self):
@@ -337,7 +379,7 @@ class Maintenance(unittest.TestCase):
         receipt = self.root / m.INSTALLED
         valid = V100_RECEIPTS["v1.0.0-R13-legacy"]
         for invalid in (m.LEGACY_RECEIPT, V100_PIN.encode(), valid + b"\n", valid.upper(),
-                        valid.replace(b"R13-legacy", b"R14"), valid.replace(b"v1.0.0", b"v1.0.2"),
+                        valid.replace(b"R13-legacy", b"R14"), valid.replace(b"v1.0.0", b"v1.0.3"),
                         valid.replace(V100_PIN.encode(), m.V100_ZIP.encode()), m.install_tag("R9", self.pin)):
             with self.subTest(invalid=invalid):
                 receipt.write_bytes(invalid)
@@ -550,7 +592,7 @@ class Maintenance(unittest.TestCase):
         out = self.tmp / "分发.zip"
         with self.assertRaises(m.Refused):
             m.pack(src, base, out)
-        for attr in ("R13_ZIP", "V100_ZIP", "V101_ZIP"):
+        for attr in ("R13_ZIP", "V100_ZIP", "V101_ZIP", "V102_ZIP"):
             with patch.object(m, attr, m.digest(base.read_bytes())):
                 other = self.tmp / (attr + ".zip")
                 m.pack(src, base, other)
@@ -567,8 +609,8 @@ class Maintenance(unittest.TestCase):
                 m.pack(src, base, self.tmp / "other.zip")
         with zipfile.ZipFile(out) as z:
             manifest = json.loads(z.read("manifest.json"))
-            self.assertEqual(manifest["format"], "codex-prism/astra-v1.0.2/4")
-            self.assertEqual(manifest["bases"], {"R9": m.BASE, "R13": m.R13, "v1.0.0": m.V100, "v1.0.1": m.V101})
+            self.assertEqual(manifest["format"], "codex-prism/astra-v1.0.3/5")
+            self.assertEqual(manifest["bases"], {"R9": m.BASE, "R13": m.R13, "v1.0.0": m.V100, "v1.0.1": m.V101, "v1.0.2": m.V102})
             self.assertEqual(manifest["files"], m.hashes(self.new))
 
     def test_pin_and_missing_files(self):

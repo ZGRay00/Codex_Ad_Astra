@@ -9,7 +9,7 @@
   'use strict';
   if (!G || typeof document === 'undefined') return;
 
-  const PRISM_VERSION = '1.0.2';
+  const PRISM_VERSION = '1.0.3';
   const HOST_ID = 'codex-prism-host';
   const STYLE_ID = 'codex-prism-style';
   const MASCOT_STAGE_ID = 'codex-prism-mascot-stage';
