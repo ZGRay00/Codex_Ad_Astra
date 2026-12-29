@@ -21,7 +21,7 @@
 .capsule>.icon-btn {background:transparent;border:0;color:var(--ax-ink2);width:24px;flex:none}
 .capsule>.icon-btn:hover {background:var(--ax-side)}
 .drawer {background:var(--ax-elev);color:var(--ax-ink);border:1px solid var(--ax-sideBorder);box-shadow:var(--ax-press);font-family:var(--ax-label)}
-.drawer:not(.usage) {width:min(390px,calc(100vw - 16px));gap:3px;overscroll-behavior:contain;scrollbar-color:var(--ax-ink3) var(--ax-side);scrollbar-width:thin;scrollbar-gutter:stable}
+.drawer:not(.usage) {width:min(390px,calc(100vw - 16px));gap:2px;overscroll-behavior:contain;scrollbar-color:var(--ax-ink3) var(--ax-side);scrollbar-width:thin;scrollbar-gutter:stable}
 .drawer:not(.usage)::backdrop {background:#090b1238;pointer-events:none}
 .drawer:not(.usage) {box-shadow:0 12px 44px #080a123b,var(--ax-press)}
 .drawer .seg-btn:not([aria-pressed='true']):not(:hover),.drawer .credits {color:color-mix(in srgb,var(--ax-ink2) 75%,var(--ax-ink))}

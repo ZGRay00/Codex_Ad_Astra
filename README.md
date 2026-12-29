@@ -1,8 +1,8 @@
-# Codex Prism · 孤星 / Astra v1.0.1
+# Codex Prism · 孤星 / Astra v1.0.2
 
 **给 Windows 版 Codex Desktop 加一张随对话更新的任务卡。** 不用翻回长会话的开头找计划：输入框上方标出当前步骤，下方显示剩余上下文；需要看一段时间的用量，再按 `Alt+J`。
 
-[下载 v1.0.1 正式版](https://github.com/ZGRay00/Codex_Ad_Astra/releases/tag/v1.0.1) · [版本说明](./RELEASE_NOTES.md) · [兼容性与排障](./R10.md) · [升级与回滚](./MAINTENANCE.md) · [来源与许可](./CREDITS.md) · [宣传素材](./MEDIA.md)
+[查看已发布版本](https://github.com/ZGRay00/Codex_Ad_Astra/releases/latest) · [版本说明](./RELEASE_NOTES.md) · [兼容性与排障](./R10.md) · [升级与回滚](./MAINTENANCE.md) · [来源与许可](./CREDITS.md) · [宣传素材](./MEDIA.md)
 
 ![孤星深色主题，左侧是项目与会话，右侧是轨道回放示例、四步计划和输入栏。模拟界面，非官方。](./starfield.png)
 
@@ -16,7 +16,7 @@
 
 准备 Windows x64、商店版 [Codex Desktop](https://github.com/openai/codex/blob/main/README.md)（`OpenAI.Codex`，启用 `chatgpt-desktop.exe` 应用执行别名）和 [Node.js 24 LTS x64](https://nodejs.org/)（标准安装位置 `%ProgramFiles%\nodejs\node.exe`）。安装按需启动还需要 Windows PowerShell 和 .NET Framework 4.x 的 64 位 C# 编译器 `csc.exe`。日常使用无需 `npm install` 或 Python。
 
-首次使用请下载 [Prism-Astra-v1.0.1-Source.zip](https://github.com/ZGRay00/Codex_Ad_Astra/releases/download/v1.0.1/Prism-Astra-v1.0.1-Source.zip)，核对可信来源独立提供的 SHA-256。**不要下载 `update.zip` 用于首次安装**；该类包只供指定旧版维护使用。解压到**新的、可写且只有可信用户能修改的本地目录**，不要覆盖旧版。先保存工作，等任务结束，停止其他 Prism 实例，从托盘完全退出 Codex。不同目录的运行锁不互通。
+首次使用请从[发布页](https://github.com/ZGRay00/Codex_Ad_Astra/releases/latest)下载对应版本的 `Prism-Astra-vX.Y.Z-Source.zip`，核对可信来源独立提供的 SHA-256。**不要下载 `update.zip` 或 `delta.zip` 用于首次安装**；该类包只供指定旧版维护使用。解压到**新的、可写且只有可信用户能修改的本地目录**，不要覆盖旧版。先保存工作，等任务结束，停止其他 Prism 实例，从托盘完全退出 Codex。不同目录的运行锁不互通。
 
 ### 方式一：手动启动，不注册登录项
 
@@ -108,6 +108,13 @@
 - **可选安装记录**：`.prism-auto.enabled` 含安装与快捷方式路径、入口副本、文件摘要及原登录项状态，用于核验和卸载。`.prism-auto.status` 记录监视器最近的状态码与时间；`.prism-auto.offer` 记录上次提示的进程号和开始时间，`.prism-auto.link-*.bak` 保存修复前的快捷方式。不要公开这些本地文件。
 - **数字的限制**：日志可能缺失、被截断或仍在索引，账号也不一定可区分。配额和重置时间是最近记录，不是实时查询；以官方界面与账单为准。不能据此核账，也不能用它判断服务端是否仍在运行。
 
+## 检查孤星更新（与 Codex 商店更新无关）
+
+- `Alt+P → 孤星更新`：在默认常驻模式下，首次确认窗口后检查 GitHub 最新正式版，此后有可用窗口时每 24 小时一次。多个窗口共享结果。可手动检查、关闭每日检查、忽略此版或恢复提醒。忽略不影响下一个新版。单次挂载、隔离配置、自定义端口不联网查版本。
+- 只向 `api.github.com/repos/ZGRay00/Codex_Ad_Astra/releases/latest` 发匿名 GET；GitHub 能看到 IP 和普通请求头。不发送聊天、项目路径、配置、账号令牌或安装版本。偏好、时间与发布摘要存入安装目录 `.prism-releases.json`。如需第一次启动前关闭，请在新安装目录预先创建内容为 `{"auto":false}` 的该文件。离线或限流时保留上次结果，不中断任务。
+- 设置按钮出现红点后，展开查看说明。优先给出从当前版本直达最新版的增量包；没有匹配附件就提供全量更新包或发布页。仅按版本推荐，能否安装以外部维护工具的完整预检为准。不自动下载、解压、执行或重启。只在点击链接时打开 GitHub。
+- 从公开 v1.0.1 首次升级请手动获取 `Prism-Astra-v1.0.1-to-v1.0.2-delta.zip` 和独立的 `Prism-Astra-v1.0.2-tools.zip`（或新版完整源码中的维护工具），无需再下载全量包。工具解压到旧目录外，独立核验来源与摘要，按[维护说明](./MAINTENANCE.md)操作。保留原包与外部工具以便回滚。
+
 ## 停用、排障与升级
 
 - **临时回到原生界面**：按需模式用 [Prism-Auto.cmd](./Prism-Auto.cmd) 选 `6` 暂停并尝试撤下界面，手动模式在启动终端按 `Ctrl+C`。从托盘完全退出 Codex，再从官方入口启动。仅暂停监视、停止服务、关闭窗口或移除主题都不足以关闭调试端口。
@@ -115,7 +122,7 @@
 - **启动冲突**：出现 `CODEX_BUSY` 或 `.daemon.pid` 时，先核对旧服务与客户端是否仍在运行，不要强杀进程或盲删锁。遇到维护标记先按[维护说明](./MAINTENANCE.md)恢复。
 - **客户端更新后没显示**：更新后若保留了调试端口，常驻服务会重新发现并核验窗口。若商店重启时没有带端口，按需模式可在确认无桥接实例身份后询问一次，不要求之前连接过。选择“是”后，请保存工作，等任务结束，在两分钟内从托盘完全退出 Codex，Prism 才会尝试重开一次。不方便退出就选“否”，以后再用 Codex 快捷方式启动。未出现提示时也可这样手动恢复。不会强制退出客户端。
 - **预览或跳转**：图片遮罩和输入框短暂切换时暂停数据同步，恢复后尽量复用原主题。持续异常时回到有输入框的会话，双击 [Check-Prism.cmd](./Check-Prism.cmd) 检查现有窗口，不会启动客户端。`status` 可能包含路径和配置，请勿整份公开。[故障代码与边界](./R10.md)
-- **升级或回滚前**：先卸载登录集成，不能只暂停。只有精确匹配的 R9、公开 R13 和公开 v1.0.0（含匹配旧升级凭据的版本）可用[专用更新包](./MAINTENANCE.md)升级。R10–R12、R13 热修版、其他版本或改过文件的副本，请保留旧目录，停服后在新目录解压完整源码，手动核对并迁移偏好。不要把 GitHub 自动生成的源码 ZIP 当维护包。
+- **升级或回滚前**：先卸载登录集成，不能只暂停。只有精确匹配的 R9、公开 R13、公开 v1.0.0 和 v1.0.1（含匹配旧升级凭据的版本）可用[专用更新包](./MAINTENANCE.md)升级。R10–R12、R13 热修版、其他版本或改过文件的副本，请保留旧目录，停服后在新目录解压完整源码，手动核对并迁移偏好。不要把 GitHub 自动生成的源码 ZIP 当维护包。
 
 ## 开发与验证
 

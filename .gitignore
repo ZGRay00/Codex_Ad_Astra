@@ -5,6 +5,7 @@ config.json.*
 .daemon.pid*
 .prism-maint.*
 .prism-auto.*
+.prism-releases.json
 .prism-build-*/
 .prism-temp-*
 *.status

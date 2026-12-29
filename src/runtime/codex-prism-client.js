@@ -9,6 +9,7 @@
   'use strict';
   if (!G || typeof document === 'undefined') return;
 
+  const PRISM_VERSION = '1.0.2';
   const HOST_ID = 'codex-prism-host';
   const STYLE_ID = 'codex-prism-style';
   const MASCOT_STAGE_ID = 'codex-prism-mascot-stage';
@@ -264,6 +265,15 @@
       border-color: var(--p-bd, rgba(214, 228, 255, 0.22));
     }
     .icon-btn:active { transform: scale(0.92); }
+    .icon-btn[data-update] { position:relative }
+    .icon-btn[data-update]::after { content:''; position:absolute; top:0; right:0; width:7px; height:7px; border-radius:50%; background:#f43f54; box-shadow:0 0 0 1px var(--ax-elev,var(--p-bg-solid)) }
+    .prism-release { flex:none; min-width:0; font:500 12px/1.55 var(--ax-label,system-ui); color:var(--ax-ink,var(--p-fg)); padding:5px 8px; background:var(--p-btn); border-radius:9px; overflow-wrap:anywhere }
+    .prism-release summary { cursor:pointer; font-weight:600; padding:2px 0 }
+    .prism-release .release-actions { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 }
+    .prism-release .release-actions>* { flex:0 1 auto; font-size:12px; color:inherit; text-decoration:none }
+    .prism-release .release-actions>a:first-of-type { background:var(--ax-rowActiveBg,var(--p-seg-act)); color:var(--ax-rowActiveInk,var(--p-fg)) }
+    .prism-release p { margin:5px 0; white-space:pre-wrap; max-height:104px; overflow:auto; user-select:text }
+    .prism-release small { display:block; font-size:11px; color:var(--ax-ink2,var(--p-fg)) }
     .drawer {
       pointer-events: auto;
       position: fixed;
@@ -508,7 +518,7 @@
   let telemetry = { ...emptyTelemetry, ...G.__CODEX_PRISM_INIT_TELEMETRY__ };
   delete G.__CODEX_PRISM_INIT_TELEMETRY__;
   function publicTelemetry() {
-    const { mission, turnState, windowBoard, capsule, ...metrics } = telemetry;
+    const { mission, turnState, windowBoard, capsule, prismRelease, ...metrics } = telemetry;
     return metrics;
   }
   let projectRevision = 0;
@@ -852,8 +862,13 @@
     const tr = I18N[language];
     capsule.setAttribute('data-mode', cfg.vialModule);
     if (cfg.vialModule === 'off' && usage.matches(':popover-open')) toggleUsage(false);
-    studioBtn.title = tr.title + ' (Alt+P)';
-    studioBtn.setAttribute('aria-label', tr.title);
+    const r = telemetry.prismRelease;
+    const notify = !!r?.available && !r.ignored;
+    const title = tr.title + (notify ? (language === 'zh-CN' ? ' · 孤星有新版' : ' · Astra update available') : '');
+    studioBtn.toggleAttribute('data-update', notify);
+    studioBtn.title = title + ' (Alt+P)';
+    studioBtn.setAttribute('aria-label', title);
+    if (drawerOpen) paintRelease();
     usageTitle.textContent = tr.context;
     usage.setAttribute('aria-label', tr.context);
     remainingLabel.textContent = tr.remaining;
@@ -1133,7 +1148,7 @@
     if (destroyed) return;
     const threadId = selectedThread();
     if (threadId === telemetry.threadId) return;
-    telemetry = { ...emptyTelemetry, threadId, projects: telemetry.projects, usageHistory:telemetry.usageHistory, hostPackage:telemetry.hostPackage };
+    telemetry = { ...emptyTelemetry, threadId, projects: telemetry.projects, usageHistory:telemetry.usageHistory, hostPackage:telemetry.hostPackage, prismRelease:telemetry.prismRelease };
     work?.navigate();
     renderTelemetryHud();
     if (overviewView === 'quotas') renderProjectOverview();
@@ -1180,6 +1195,60 @@
     }
   }
 
+  function paintRelease() {
+    const box = drawer.querySelector('.prism-release');
+    if (!box) return;
+    const r = telemetry.prismRelease;
+    const key = JSON.stringify([resolveLang(), r]);
+    if (box.releaseKey === key) return;
+    const tr = (zh,en) => resolveLang() === 'zh-CN' ? zh : en;
+    const update = r?.available;
+    const tag = update?.tag;
+    const status = !r ? tr('需常驻服务','Daemon required') : r.busy ? tr('检查中…','Checking…') :
+      update ? `${tag} · ` + (r.ignored ? tr('已忽略','Ignored') : tr('可更新','Available')) :
+      r.failed ? tr('检查失败','Check failed') : r.checked ? tr('暂无新版','No update') : tr('检查更新','Check updates');
+    const headline = el('summary','',`${tr('孤星更新','Astra updates')} v${PRISM_VERSION}  ·  ${status}`);
+    const focus = shadow.activeElement?.closest('.prism-release') === box ? shadow.activeElement.dataset.op : null;
+    if (!box.releaseKey && update && !r.ignored) box.open = true;
+    box.releaseKey = key;
+    box.replaceChildren(headline);
+    if (!r) {
+      box.append(el('small','',tr('请用默认配置的常驻服务检查更新。','Use the default daemon to check for releases.')));
+      return;
+    }
+    const actions = el('div','release-actions');
+    function command(op,label,args={}) {
+      const btn = el('button','act-btn',label);
+      btn.type = 'button'; btn.dataset.op = op;
+      btn.addEventListener('click',()=>sendRpc({action:'release',op,...args}));
+      actions.append(btn); return btn;
+    }
+    function link(text,suffix) {
+      const a = el('a','act-btn',text);
+      a.href = 'https://github.com/ZGRay00/Codex_Ad_Astra/releases/' + suffix;
+      a.target = '_blank'; a.rel = 'noopener noreferrer'; actions.append(a);
+    }
+    if (r.failed) box.append(el('small','',tr('未能连接发布页或响应无效，保留上次结果。','Check failed. Showing last known result.')));
+    if (r.unsaved) box.append(el('small','',tr('本地更新记录读写异常，请检查目录权限。','Update preferences unavailable. Check permissions.')));
+    if (update && /^v\d+\.\d+\.\d+$/.test(tag)) {
+      if (update.notes) box.append(el('p','',update.notes));
+      const prefix = `download/${tag}/Prism-Astra-`;
+      if (!r.custom) {
+        if (update.delta) link(tr('下载增量包','Download delta'),`${prefix}v${PRISM_VERSION}-to-${tag}-delta.zip`);
+        else if (update.full) link(tr('下载全量更新包','Full update'),`${prefix}${tag}-update.zip`);
+        if (update.tools) link(tr('维护工具','Tools'),`${prefix}${tag}-tools.zip`);
+      }
+      link(tr('发布说明','Release notes'),`tag/${tag}`);
+      command('ignore', r.ignored ? tr('恢复提醒','Unignore') : tr('忽略此版','Ignore version'), {tag,value:!r.ignored});
+      box.append(el('small','',r.custom ? tr('本机定制版：仅提醒，请勿覆盖安装公开包。','Custom build: alerts only. Do not install public packages.') :
+        tr('请独立核验摘要，用新版外部维护工具预检。定制版请勿覆盖。','Verify checksums independently. Preflight with external tools. Do not overwrite custom builds.')));
+    } else link(tr('发布页','Releases'),'latest');
+    command('check',r.cooldown && !r.busy ? tr('稍后再查','Wait to retry') : tr('立即检查','Check now')).disabled = r.busy || r.cooldown;
+    command('auto',tr('每日检查','Daily check') + (r.auto ? tr('：开',': on') : tr('：关',': off')), {value:!r.auto}).setAttribute('aria-pressed',String(r.auto));
+    box.append(actions,el('small','',tr('仅查询 GitHub 正式版，不自动安装。','GitHub stable releases only. No auto-install.') + (r.checked ? ' · '+new Date(r.checked).toLocaleString() : '')));
+    if (focus) actions.querySelector(`[data-op="${focus}"]`)?.focus({preventScroll:true});
+  }
+
   function rebuildDrawer() {
     const tr = I18N[resolveLang()];
     const children = [];
@@ -1209,7 +1278,7 @@
     }
     head.appendChild(closeBtn);
     backgroundSwitchLabel.textContent = tr.backgroundEffects;
-    children.push(head);
+    children.push(head, el('details','prism-release'));
     if (!astra) children.push(backgroundSwitch);
 
     const groups = [
@@ -1334,6 +1403,7 @@
     credits.append(legal);
     children.push(credits);
     drawer.replaceChildren(...children);
+    paintRelease();
     syncStudioOptions();
     drawer.scrollTop = previousScroll;
     if (previousFocus) {
@@ -2148,7 +2218,7 @@
   G.__codexPrism = {
     reconcileLayout,
     keepAlive,
-    version: '1.0.1',
+    version: PRISM_VERSION,
     getConfig: () => Object.assign({}, cfg),
     isStudioOpen: () => drawerOpen,
     getTelemetry: publicTelemetry,
@@ -2218,7 +2288,7 @@
     pulseRipple(strength = 1.2) { rippleCtl?.pulse(strength); },
     getDebugState() {
       return {
-        version: '1.0.1',
+        version: PRISM_VERSION,
         mounted: !destroyed && Boolean(document.getElementById(HOST_ID)),
         styleMounted: Boolean(document.getElementById(STYLE_ID)),
         effectiveDark: isEffectiveDark(),

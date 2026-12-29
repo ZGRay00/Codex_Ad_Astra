@@ -17,7 +17,7 @@ function offline(file=config){
 }
 async function diagnose(){
   const info=offline();
-  console.log(`Ad Astra v1.0.1 · Node ${process.version} ${process.arch} · zstd ${info.archive?'可用':'不可用，部分归档将缺失'}`);
+  console.log(`Ad Astra v${require('../package.json').version} · Node ${process.version} ${process.arch} · zstd ${info.archive?'可用':'不可用，部分归档将缺失'}`);
   console.log(`${info.configured?'配置通过':'无配置，使用默认值'} · ${info.skin} · 当前模块编译通过 · ${info.js} JS / ${info.css} CSS · ${info.hash}`);
   if(process.platform!=='win32')return;
   const {installer,windows}=require('./auto.cjs');

@@ -312,6 +312,8 @@ function startDaemon(options = {}) {
   }
 
   const releaseLock = ownership.acquire(configPath);
+  const releases = options.port || options.isolatedProfile || configPath !== DEFAULT_CONFIG_PATH ? null
+    : require('./releases.cjs').createReleases(path.dirname(configPath));
   let version = versions(options);
   let browserKey, lastPortFile, lastHint;
   const breakers = new Map();
@@ -388,6 +390,10 @@ function startDaemon(options = {}) {
       try {
         msg = JSON.parse(raw);
       } catch {
+        return;
+      }
+      if (msg?.action === 'release') {
+        releases?.action(msg);
         return;
       }
       if (msg?.action === 'threadChanged') {
@@ -492,6 +498,10 @@ function startDaemon(options = {}) {
     const track = assets.astra && lastConfig.astraMission !== 'off';
     if (!track) { tel.mission = null; tel.turnState = null; board?.clear(entry); entry.boardHash = ''; }
 
+    if (releases) {
+      void releases.check(); // Do not block rendering on the network.
+      tel.prismRelease = releases.view();
+    }
     if(!assets.graph.usage)delete tel.usage;
     if(!assets.astra || lastConfig.astraCapsule==='off')tel.capsule=null;
     const usageHistory = projectOverview.getHistory?.() ?? null;
@@ -659,6 +669,7 @@ function startDaemon(options = {}) {
 
   function stop() {
     running = false;
+    releases?.stop();
     clearTimeout(timer);
     for (const ent of sessions.values()) disconnected(ent);
     sessions.clear();
