@@ -1410,6 +1410,41 @@
   const rim = el('div', 'cx-prism-composer-rim');
   rim.setAttribute('aria-hidden', 'true');
   rim.setAttribute('data-cx-prism-ignore', '1');
+  const submitGlow = el('div', 'cx-prism-submit-glow');
+  submitGlow.setAttribute('aria-hidden', 'true');
+  submitGlow.setAttribute('data-cx-prism-ignore', '1');
+  const submitButtonSelector = 'button[type="submit"], button.bg-composer-primary';
+  let submitTimer = 0;
+  let submitAt = 0;
+  function triggerSubmit() {
+    if (!astra || destroyed || isPaused() || cfg.motionLevel === 'off' || cfg.motionLevel === 'subtle' ||
+        cfg.performanceMode === 'performance') return;
+    const now = Date.now();
+    if (now - submitAt < 80) return;
+    submitAt = now;
+    if (submitTimer) G.clearTimeout(submitTimer);
+    submitGlow.removeAttribute('data-active');
+    void submitGlow.offsetWidth;
+    submitGlow.setAttribute('data-active', '');
+    submitTimer = G.setTimeout(() => {
+      submitTimer = 0;
+      submitGlow.removeAttribute('data-active');
+    }, 900);
+  }
+  const onComposerClick = (event) => {
+    const button = event.target?.closest?.(submitButtonSelector);
+    if (!button || !composerRoot?.contains(button) || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
+    triggerSubmit();
+  };
+  const onComposerKeyDown = (event) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
+        event.isComposing || event.keyCode === 229) return;
+    const editor = event.target?.closest?.('.ProseMirror[contenteditable="true"]');
+    if (!editor || !composerRoot?.contains(editor)) return;
+    const submit = composerRoot.querySelector(submitButtonSelector);
+    if (!submit || submit.disabled || submit.getAttribute('aria-disabled') === 'true' || !editor.textContent.trim()) return;
+    triggerSubmit();
+  };
   const onComposerLeave = () => {
     if (rimFrame) G.cancelAnimationFrame(rimFrame);
     rimFrame = 0;
@@ -1442,15 +1477,23 @@
       composerRoot.removeAttribute('data-cx-prism-composer');
       composerRoot.removeEventListener('pointermove', onComposerMove);
       composerRoot.removeEventListener('pointerleave', onComposerLeave);
+      composerRoot.removeEventListener('click', onComposerClick, true);
+      composerRoot.removeEventListener('keydown', onComposerKeyDown, true);
       composerResize.unobserve(composerRoot);
       rim.remove();
+      submitGlow.remove();
+      submitGlow.removeAttribute('data-active');
+      if (submitTimer) { G.clearTimeout(submitTimer); submitTimer = 0; }
     }
     composerRoot = next;
     if (!next) return;
     next.setAttribute('data-cx-prism-composer', '');
     next.appendChild(rim);
+    next.appendChild(submitGlow);
     next.addEventListener('pointermove', onComposerMove, { passive: true });
     next.addEventListener('pointerleave', onComposerLeave, { passive: true });
+    next.addEventListener('click', onComposerClick, true);
+    next.addEventListener('keydown', onComposerKeyDown, true);
     composerResize.observe(next);
   }
 

@@ -49,7 +49,14 @@ html[data-cx-prism-astra] .ax-mission {
 .ax-mission li svg {stroke-width:2.6}
 .ax-mission li.ax-inProgress {background:color-mix(in srgb,var(--ax-ochre) 12%,transparent);color:var(--ax-ink);font-weight:600}
 .ax-mission li:not(.ax-completed) i::before {content:'';border:1.5px solid var(--ax-ink3);width:9px;height:9px;border-radius:100%}
-.ax-mission li.ax-inProgress i::before {border:2px solid var(--ax-warn);background:var(--ax-warn);box-shadow:inset 0 0 0 2px var(--ax-elev)}
+.ax-mission li.ax-inProgress i::before {
+  box-sizing:border-box; width:13px; height:13px;
+  border:2px solid color-mix(in srgb,var(--ax-warn) 26%,transparent);
+  border-top-color:var(--ax-warn); border-right-color:var(--ax-warn);
+  background:transparent; box-shadow:none;
+  animation:ax-mission-spin .85s linear infinite;
+}
+@keyframes ax-mission-spin { to { transform:rotate(360deg) } }
 .ax-mission li small {color:var(--ax-warn);font:550 12px var(--ax-label);margin-left:auto;flex:none}
 .ax-mission .ax-objective {border-top:1px dashed var(--ax-sideSep);margin:0 15px;padding:7px 1px;font-size:12px;color:var(--ax-ink2);overflow-wrap:anywhere}
 .ax-mission :is(.ax-objective,.ax-track,.ax-stats,ol)[hidden] {display:none}
@@ -71,3 +78,7 @@ html[data-cx-prism-astra] .ax-mission {
 @container ax-mission (max-width:365px) { .ax-mission .ax-activity,.ax-mission .ax-phase:not([hidden]) ~ .ax-elapsed {display:none} }
 @container ax-mission (max-width:290px) { .ax-mission ol li small,.ax-mission .ax-elapsed {display:none} .ax-mission summary {padding:0 6px} }
 @media(max-height:600px) { .ax-mission .ax-body {max-height:15vh} .ax-mission summary {min-height:30px} }
+html:is([data-cx-prism-motion="off"],[data-cx-prism-perf-mode="performance"],[data-cx-prism-win-blur="1"]) .ax-mission li.ax-inProgress i::before {animation:none}
+@media (prefers-reduced-motion:reduce), (forced-colors:active) {
+  .ax-mission li.ax-inProgress i::before {animation:none}
+}
