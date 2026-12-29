@@ -32,7 +32,7 @@ function createVersionCache(query = installedVersion, clock = Date.now) {
   };
 }
 // Serialized into the main world. No text, URL, DOM node or title leaves the page.
-function contract(astra) {
+function contract(astra, capture) {
   const u = new URL(location.href);
   const allowed = !u.username && !u.password && !u.port && (
     (u.protocol === 'app:' && u.host === '-' && /^\/(?:index\.html|(?:local|thread|threads|c|conversation)\/[a-f0-9-]{36})?$/i.test(u.pathname)) ||
@@ -41,7 +41,7 @@ function contract(astra) {
   if (!document.body || document.readyState === 'loading') return 'LOADING';
   if (!globalThis.ResizeObserver || !globalThis.MutationObserver || !globalThis.HTMLElement?.prototype?.showPopover || !globalThis.CSS?.supports('selector(:has(*))')) return 'ENGINE_UNSUPPORTED';
   const editors = [...document.querySelectorAll('[class*="ComposerLayoutRoot"] .ProseMirror[contenteditable="true"]')]
-    .filter(el => el.getClientRects().length && !el.closest('[inert], [aria-hidden="true"]'));
+    .filter(el => el.getClientRects().length && !el.closest('[inert], [aria-hidden="true"], [role="dialog"], dialog'));
   if (!editors.length) return 'WAIT_COMPOSER';
   if (editors.length !== 1) return 'AMBIGUOUS_COMPOSER';
   const root = editors[0].closest('[class*="ComposerLayoutRoot"]');
@@ -49,13 +49,23 @@ function contract(astra) {
   const footer = root.querySelector('[class*="ComposerLayoutFooter"]');
   if (!footer?.querySelector('button')) return 'NO_ACTIONS';
   if (!astra && !footer.querySelector('[class*="FooterActions"].ms-auto, .ms-auto button:is([type="submit"], .bg-composer-primary)')) return 'NO_DOCK';
+  capture?.(root); // Local to the renderer; never serialize a DOM node over CDP.
   return 'READY';
 }
 const test = astra => `(${contract})(${!!astra})`;
 function inspectExpression(assets, daemon = false, diagnostic = false) {
   return `/*prism:inspect*/(() => {
-    const code=${test(assets.astra)};
+    let root;
+    const code=(${contract})(${!!assets.astra},node=>{root=node});
     const owned=code!=='OUTSIDE_HOST' && !!(globalThis.__codexPrism || document.getElementById('codex-prism-style'));
+    ${daemon ? `const current=owned && !!globalThis.__codexPrism && globalThis.__codexPrismBundleHash===${JSON.stringify(assets.hash)} && !!document.getElementById('codex-prism-style');
+    if(current && (code==='WAIT_COMPOSER' || code==='AMBIGUOUS_COMPOSER')) {
+      const rail=document.getElementById('codex-prism-host');
+      const covered=code==='WAIT_COMPOSER' && !!rail?.closest('[inert], [aria-hidden="true"]') &&
+        !!document.querySelector('[role="dialog"], dialog[open], [aria-modal="true"]');
+      return {code,owned,retain:true,covered};
+    }
+    if(current && code==='READY') globalThis.__codexPrism.reconcileLayout?.(root);` : ''}
     if(code!=='READY')return {code,owned};
     const healthy=${buildHealthCheckExpression(assets.hash)};
     ${daemon ? 'if (healthy) globalThis.__codexPrism.keepAlive?.();' : ''}

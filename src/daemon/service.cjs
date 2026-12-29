@@ -9,6 +9,7 @@ const { readConfig, writeConfigAtomic, DEFAULT_CONFIG_PATH } = require('../confi
 const { CdpSession, listCodexPages } = require('../cdp/transport.cjs');
 const {
   discoverActiveBridge,
+  parsePortFile,
   detectLockedCodexProfiles,
   detectLockedThreadWriterFiles,
   buildLaunchCommand,
@@ -280,7 +281,8 @@ function startDaemon(options = {}) {
   const readWindow = createWindowReader(options.sessionsDir, projectOverview.cache);
 
   const releaseLock = ownership.acquire(configPath);
-  const version = versions(options);
+  let version = versions(options);
+  let browserKey, lastPortFile, lastHint;
   const breakers = new Map();
   const reconnect = recovery();
   function forget(entry) {
@@ -410,9 +412,22 @@ function startDaemon(options = {}) {
     const view = await session.evaluate(inspectExpression(assets,true));
     if (!running || session.closed || entry.changed || assets !== lastAssets) return false;
     if (!validInspection(view)) {
+      // A portal can make the whole app inert. Pause data and ignore RPC, but
+      // don't spend a mount attempt or renew the lease on an unverified layout.
+      if (entry.bound && view?.owned && view.retain === true &&
+          (view.code === 'WAIT_COMPOSER' || view.code === 'AMBIGUOUS_COMPOSER')) {
+        entry.waitSince ??= Date.now();
+        const elapsed = Date.now() - entry.waitSince;
+        if (elapsed >= 0 && elapsed < (view.covered === true ? 90000 : 8000)) {
+          forget(entry);
+          return true;
+        }
+      }
+      entry.waitSince = null;
       if (entry.enabled || entry.bound || view?.owned) await suspend(entry,view?.owned);
       return true;
     }
+    entry.waitSince = null;
     const { id, healthy } = view;
     if (!entry.bound) {
       await session.send('Runtime.addBinding', { name: RPC_BINDING_NAME });
@@ -472,8 +487,15 @@ function startDaemon(options = {}) {
     return true;
   }
 
-  async function findBridge() {
-    if (cachedBridge) {
+  // The updater can reuse a TCP port (and even a page ID) with a different
+  // browser. A changed marker only wakes discovery; it never authorizes CDP.
+  function portHint() {
+    const file = lastPortFile && parsePortFile(lastPortFile);
+    return file && /^\/devtools\/browser\/[a-z0-9_-]+$/i.test(file.wsPath)
+      ? `ws://127.0.0.1:${file.port}${file.wsPath}` : null;
+  }
+  async function findBridge(hint) {
+    if (cachedBridge && (!cachedBridge.portFilePath || hint === browserKey)) {
       const pages = await listCodexPages(cachedBridge.port).catch(() => []);
       if (pages.length && pages.some(p => sessions.has(p.id))) return { ...cachedBridge, pages };
     }
@@ -489,9 +511,11 @@ function startDaemon(options = {}) {
       lastAssets = loadRuntimeAssets(config);
       lastConfig = config;
       lastConfigHash = sha256(JSON.stringify(lastConfig));
-      const bridgeReady = reconnect.ready();
-      if (!bridgeReady) return schedule();
-      let bridge = await findBridge();
+      const hint = portHint();
+      if (hint && hint !== lastHint) reconnect.success();
+      lastHint = hint;
+      if (!reconnect.ready()) return schedule();
+      let bridge = await findBridge(hint);
       if (!running) return;
       if (!initialBootstrapDone) {
         initialBootstrapDone = true;
@@ -515,12 +539,20 @@ function startDaemon(options = {}) {
       }
 
       if (!running) return;
-      if (!bridge || bridge.port !== cachedBridge?.port) {
+      const key = bridge?.version.webSocketDebuggerUrl;
+      if (!bridge || key !== browserKey) {
         for (const ent of sessions.values()) disconnected(ent);
         sessions.clear();
       }
       cachedBridge = bridge;
       if (bridge) {
+        if (browserKey && key !== browserKey) {
+          breakers.clear();
+          version = versions(options);
+        }
+        browserKey = key;
+        lastPortFile = bridge.portFilePath;
+        if (lastPortFile) lastHint = key;
         reconnect.success();
         const pages = bridge.pages.length ? bridge.pages : await listCodexPages(bridge.port);
         const liveIds = new Set(pages.map((p) => p.id));
@@ -541,6 +573,9 @@ function startDaemon(options = {}) {
             catch { log('Attach retry in ms:',breaker.fail()); }
           }
         }));
+        if (running && options.onHealthyBridge && [...sessions.values()].some(ent => ent.enabled && !ent.session.closed)) {
+          options.onHealthyBridge(browserKey, version.get().installed);
+        }
         if (running && lastAssets.astra && lastConfig.astraMission !== 'off') {
           await Promise.allSettled([...sessions.values()].map(async ent => {
             if (!ent.enabled || ent.session.closed || !ent.board) return;

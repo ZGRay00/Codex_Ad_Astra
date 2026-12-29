@@ -27,7 +27,51 @@ test('resident: hot configuration reaches both windows, including after target r
   try {await wait('light');ids[1]='A3';save('dark');h.bridgeAppeared();await wait('dark');assert.deepEqual(sessions,['A1','A2','A3']);assert.equal(states.get('A2'),'light');}
   finally {h.stop();assert.equal(path.dirname(tmp),path.resolve(os.tmpdir()));assert(path.basename(tmp).startsWith('prism-config-'));fs.rmSync(tmp,{recursive:true,force:true});}
 });
-import {coordinator} from '../bin/resident.cjs';
+import {coordinator,updateRecovery,recoveryScript} from '../bin/resident.cjs';
+
+test('Update: same-port new browser and new port after backoff replace sessions without a click', async t=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'prism-update-'));
+  const file=path.join(tmp,'DevToolsActivePort'),connections=[],closed=[],healthy=[];
+  let now=0,next,port=9321,token='old',online=true,versions=0;
+  const marker=()=>fs.writeFileSync(file,`${port}\n/devtools/browser/${token}`);marker();
+  const real=setTimeout;
+  t.mock.method(globalThis,'setTimeout',(fn,...args)=>{if(fn.name!=='tick')return real(fn,...args);next=fn;return 1;});
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(globalThis,'fetch',async url=>({ok:online&&url.startsWith(`http://127.0.0.1:${port}/`),json:async()=>url.endsWith('/version')?
+    {webSocketDebuggerUrl:`ws://127.0.0.1:${port}/devtools/browser/${token}`}:
+    [{type:'page',id:'A1',url:'app://-/index.html',webSocketDebuggerUrl:`ws://127.0.0.1:${port}/devtools/page/A1`}]}));
+  t.mock.method(CdpSession,'connect',async()=>{
+    const name=token;connections.push(name);
+    return {closed:false,send:async()=>{},on(){},close(){this.closed=true;closed.push(name);},async evaluate(expr){
+      return expr.startsWith('/*prism:inspect*/')?{code:'READY',id:null,healthy:true}:true;
+    }};
+  });
+  const h=startDaemon({configPath:path.join(tmp,'config.json'),sessionsDir:path.join(tmp,'sessions'),userDataDir:tmp,
+    autoLaunch:false,wakeOnStart:false,log(){},versionQuery:()=>`26.1.${++versions}.0`,onHealthyBridge:(key,v)=>healthy.push([key,v])});
+  const poll=async ms=>{now+=ms;const tick=next;next=null;await tick();};
+  try {
+    await poll(100);token='samePort';marker();await poll(100);assert.deepEqual(connections,['old','samePort']);
+    online=false;await poll(100);await poll(1000);await poll(2000);await poll(4000);
+    online=true;token='newPort';port=9322;marker();await poll(100);await poll(100);
+    assert.deepEqual(connections,['old','samePort','newPort']);assert.deepEqual(closed,['old','samePort']);
+    assert.equal(versions,3);assert.equal(healthy.at(-1)[1],'26.1.3.0');
+    fs.writeFileSync(file,`${port}\n/devtools/browser/mismatch`);await poll(100);assert.equal(closed.at(-1),'newPort');assert.equal(connections.length,3);
+  } finally {h.stop();assert.equal(path.dirname(tmp),path.resolve(os.tmpdir()));assert(path.basename(tmp).startsWith('prism-update-'));fs.rmSync(tmp,{recursive:true,force:true});}
+});
+test('Update: consent is one-shot, bounded, and cancelled by another healthy bridge or an ownership veto',async()=>{
+  let now=0,asked=0,opened=0,allow=true,approve=true;
+  const seen=[];
+  const w=updateRecovery({clock:()=>now,offer:async v=>{asked++;seen.push(v);return approve;},allowed:()=>allow,open:()=>opened++});
+  assert(!await w.missing());w.healthy('B1','26.1.1.0');w.healthy('B1','26.1.2.0');now=7999;assert(!await w.missing());assert.equal(asked,0);
+  now++;assert.deepEqual(await Promise.all([w.missing(),w.missing()]),[true,false]);assert.deepEqual(seen,['26.1.1.0']);
+  assert(!await w.missing());w.healthy('B2','26.1.2.0');now+=9000;approve=false;assert(!await w.missing());
+  w.healthy('B3','26.1.3.0');now+=9000;approve=true;allow=false;assert(!await w.missing());
+  w.healthy('B4','26.1.4.0');now+=9000;allow=true;const late=w.missing();w.healthy('B5','26.1.5.0');assert(!await late);
+  now+=120001;assert(!await w.missing());assert.equal(asked,4);assert.equal(opened,1);
+  assert.throws(()=>recoveryScript("1.2.3.4';exit"));
+  const ps=recoveryScript('26.1.2.0');assert.match(ps,/WaitForExit\(120000\)/);assert.match(ps,/remote-debugging/);
+  assert.doesNotMatch(ps,/Stop-Process|taskkill|\.Kill\(|CloseMainWindow|Start-Process|SendKeys/i);
+});
 import {launchCodexWithBridge} from '../src/daemon/service.cjs';
 function fixture(opts={}) {
   const messages=[]; let calls=0;

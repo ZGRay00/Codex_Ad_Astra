@@ -53,11 +53,84 @@ function groupId(signal, retry=0) {
       else if(retry<2)setTimeout(()=>groupId(signal,retry+1),retry?30000:5000).unref();
     });
 }
+// A Store restart need not inherit Chromium arguments. Only an actual
+// upgrade from a recently attached browser can offer a one-time reopen.
+// The popup has no authority to close a window, stop a process or launch it.
+function recoveryScript(previous) {
+  if (!/^\d{1,5}(?:\.\d{1,5}){3}$/.test(previous)) throw Error('Invalid version');
+  return String.raw`
+    $ErrorActionPreference='Stop'
+    $pkg=@(Get-AppxPackage -Name OpenAI.Codex)
+    if($pkg.Count -ne 1 -or $pkg[0].PackageFamilyName -cne 'OpenAI.Codex_2p2nqsd0c76g0' -or [version]$pkg[0].Version -le [version]'${previous}'){return}
+    $exe=Join-Path $pkg[0].InstallLocation 'app\ChatGPT.exe'
+    $session=(Get-Process -Id $PID).SessionId
+    $apps=@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe' AND SessionId=$session")
+    if($apps.Where({!$_.CommandLine -or !$_.ExecutablePath}).Count){return}
+    $main=@($apps | Where-Object {$_.ExecutablePath -eq $exe -and $_.CommandLine -notmatch ' --type='})
+    if($main.Count -ne 1 -or $main[0].CommandLine -match 'remote-debugging'){return}
+    $app=Get-Process -Id $main[0].ProcessId
+    $age=([datetime]::Now-$app.StartTime).TotalSeconds
+    if($app.Path -ne $exe -or $age -lt 0 -or $age -gt 120){return}
+    for($i=0;$i -lt 10 -and $app.MainWindowHandle.ToInt64() -eq 0;$i++){
+      if($app.WaitForExit(500)){return};$app.Refresh()
+    }
+    if($app.HasExited -or $app.MainWindowHandle.ToInt64() -eq 0){return}
+    $shell=New-Object -ComObject WScript.Shell
+    $msg='Codex 更新后未带调试端口，孤星暂时无法连接。是否在你完全退出后自动重开一次？请选择“是”后保存工作，等任务结束，并在两分钟内从托盘完全退出 Codex。Prism 不会关闭任何程序。“否”或超时将保留原生窗口。'
+    if($shell.Popup($msg,45,'Codex Prism · 更新恢复',292) -ne 6 -or $app.HasExited){return}
+    if(!$app.WaitForExit(120000)){return}
+    for($i=0;$i -lt 6;$i++){
+      $left=@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe' AND SessionId=$session" | Where-Object {!$_.ExecutablePath -or $_.ExecutablePath -eq $exe})
+      if(!$left.Count){'APPROVED_EXIT';return}
+      if($left.Where({$_.CommandLine -notmatch ' --type='}).Count){return}
+      Start-Sleep -Milliseconds 400
+    }
+  `;
+}
+function offerAfterUpdate(previous) {
+  const exe=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+  return new Promise(resolve=>require('node:child_process').execFile(exe,
+    ['-NoLogo','-NoProfile','-NonInteractive','-Command',recoveryScript(previous)],
+    {cwd:root,windowsHide:true,timeout:180000,maxBuffer:32768},
+    (err,out)=>resolve(!err && out.trim()==='APPROVED_EXIT')));
+}
+function updateRecovery({offer,allowed,open,clock=Date.now}) {
+  let key,version,lastSeen,asked=false,pending=false,epoch=0;
+  return {
+    healthy(browser,installed) {
+      if (browser!==key) { key=browser;version=null; }
+      asked=false; // A tray hide/show must not consume the next real upgrade.
+      // Preserve the version at attachment, not a later registration sampled
+      // while Windows is already servicing this still-running browser.
+      if (!version && installed) version=installed;
+      lastSeen=clock();epoch++;
+    },
+    async missing() {
+      const age=clock()-lastSeen;
+      if (!key || !version || asked || pending || age<8000 || age>120000) return false;
+      asked=pending=true;
+      const ticket=epoch;
+      try {
+        if (!await offer(version) || ticket!==epoch || !await allowed() || ticket!==epoch) return false;
+        open();return true;
+      } finally { pending=false; }
+    },
+  };
+}
 function main() {
   if (process.platform !== 'win32' || process.argv[2] !== '--supervised') throw Error('Use PrismResident.exe');
   const alias = path.join(process.env.LOCALAPPDATA,'Microsoft','WindowsApps','chatgpt-desktop.exe');
-  const daemon = startDaemon({ autoLaunch:false, wakeOnStart:false, log(){} });
   let ending = false, absent = false, checking = false;
+  const recovery = updateRecovery({offer:offerAfterUpdate,
+    allowed:async()=> !(await discoverActiveBridge()) && !ending && unlocked(),
+    open() {
+      // Route the user's single approval through normal click coalescing and
+      // fresh MSIX presence / CODEX_BUSY checks. No retries or persisted intent.
+      if (ending || !unlocked()) return;
+      const child=spawn(path.join(root,'PrismResident.exe'),['--open'],{cwd:root,windowsHide:true,stdio:'ignore'});
+      child.on('error',()=>signal('WAIT'));child.unref();
+    }});
+  const daemon = startDaemon({ autoLaunch:false, wakeOnStart:false, onHealthyBridge:recovery.healthy, log(){} });
   function signal(value) { if (!ending) process.stdout.write(value+'\n'); }
   const gate = coordinator({allowed:() => absent && !ending && unlocked(), signal,
     launch: options => launchCodexWithBridge({...options, exePath:alias,log(){}}) });
@@ -80,7 +153,10 @@ function main() {
     if (line === 'present') { absent=false; return; }
     if (line === 'probe' && !checking) {
       checking=true;
-      discoverActiveBridge().then(b=>{ if (b) { daemon.bridgeAppeared(); signal('BRIDGE'); } else signal('NATIVE'); }).catch(()=>signal('WAIT')).finally(()=>{checking=false;});
+      discoverActiveBridge().then(b=>{
+        if (b) { daemon.bridgeAppeared(); signal('BRIDGE'); }
+        else if (!ending) { signal('NATIVE'); void recovery.missing().catch(()=>signal('WAIT')); }
+      }).catch(()=>signal('WAIT')).finally(()=>{checking=false;});
     }
     if (line === 'open') {
       absent=true;
@@ -92,4 +168,4 @@ function main() {
   groupId(signal);
 }
 if (require.main === module) main();
-module.exports={coordinator};
+module.exports={coordinator,updateRecovery,recoveryScript};

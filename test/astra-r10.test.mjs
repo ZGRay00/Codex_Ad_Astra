@@ -103,6 +103,31 @@ test('R10: incompatible renderer suspends, RPC disabled, returns with fresh moun
   assert(!fs.readFileSync(o.configPath,'utf8').includes('astraAlerts'));
   compatible=true;await poll();assert.equal(events.filter(e=>e==='Amount').length,2);assert.equal(events.filter(e=>e==='Bmount').length,1);assert(!mocks.B.closed);
 });
+test('Preview, search and editor turnover pause one window without spending the remount budget',async t=>{
+  const o=settings(t),events=[],mocks={};let state='READY',covered=false;
+  t.mock.method(CdpSession,'connect',async url=>{
+    const name=url.at(-1);let owned=false;
+    return mocks[name]={closed:false,close(){this.closed=true;},on(_,fn){this.rpc=fn;},async send(method){events.push(name+method);},async evaluate(expr){
+      if(expr.startsWith('/*prism:inspect*/'))return name==='A'&&state!=='READY'?{code:state,owned,retain:owned,covered}:{code:'READY',owned,id:null,healthy:owned};
+      if(expr.includes('globalThis.__CODEX_PRISM_INIT_CONFIG__ = ')){owned=true;events.push(name+'mount');return {mounted:true,styleMounted:true};}
+      if(expr.includes('let ok = true;')){owned=false;events.push(name+'down');return true;}
+      events.push(name+'write');return true;
+    }};
+  });
+  const poll=scheduler(t,o);await poll();
+  for(let i=0;i<6;i++){
+    state=i%2?'WAIT_COMPOSER':'AMBIGUOUS_COMPOSER';const before=events.filter(e=>e.startsWith('A')).length;await poll();
+    mocks.A.rpc({name:RPC_BINDING_NAME,payload:JSON.stringify({action:'updateConfig',patch:{astraAlerts:'off'}})});
+    assert(!fs.readFileSync(o.configPath,'utf8').includes('astraAlerts'));
+    assert.equal(events.filter(e=>e.startsWith('A')).length,before,events.join(','));
+    state='READY';await poll();assert.equal(events.filter(e=>e==='Amount').length,1);
+  }
+  covered=true;state='WAIT_COMPOSER';await poll();await poll(25000);state='READY';await poll();
+  assert(!events.includes('Adown'));assert.equal(events.filter(e=>e==='ARuntime.addBinding').length,1);
+  covered=false;state='WAIT_COMPOSER';await poll();await poll(10000);assert(events.includes('Adown'));
+  state='READY';await poll();assert.equal(events.filter(e=>e==='Amount').length,2);
+  assert.equal(events.filter(e=>e==='Bmount').length,1);assert(!events.includes('Bdown'));
+});
 test('R10: detached bridge, failed attachment and evaluation retry without launching or leaking an error',async t=>{
   const o=settings(t);o.pages.length=1;const [page]=o.pages.splice(0);let attempts=0,mounted=0;const logs=[];o.log=(...args)=>logs.push(args);
   t.mock.method(CdpSession,'connect',async()=>{

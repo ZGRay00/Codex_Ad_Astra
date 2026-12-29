@@ -148,6 +148,38 @@ const report=[];
  await expr(`window.now+=80000;fireLease();window.setTimeout=realTimer;Date.now=realClock;true`);await frames();
  assert(await expr(`!window.__codexPrism && !document.querySelector('#codex-prism-host,.cx-prism-astra-plate,.ax-mission,#codex-prism-style')`));
  await mount(cfg,tel);await frames();assert(await expr(`document.querySelectorAll('#codex-prism-host').length===1&&document.querySelectorAll('.cx-prism-astra-plate').length===1`));
+ // Exercise the real renderer and shadow tree. Only the test URL is synthetic.
+ const {inspectExpression}=require('../src/compat/guard.cjs');
+ const inspect=daemon=>expr(`((location)=>${inspectExpression(b.loadRuntimeAssets(cfg),daemon)})({href:'app://-/index.html'})`);
+ await expr(`window.clientBefore=__codexPrism;window.railBefore=document.querySelector('#codex-prism-host');window.mainBefore=document.querySelector('main');window.draftBefore=document.querySelector('.ProseMirror').textContent;true`);
+ for(const attr of ['inert','aria-hidden','inert','aria-hidden']){
+   await expr(`mainBefore.setAttribute('${attr}','true');window.preview=document.createElement('div');preview.setAttribute('role','dialog');preview.textContent='preview';document.body.append(preview);true`);
+   const waiting=await inspect(true);assert.equal(waiting.code,'WAIT_COMPOSER');assert(waiting.retain&&waiting.covered&&!('id' in waiting));
+   await expr(`preview.remove();new Promise(r=>setTimeout(()=>r(true),150))`);
+   await expr(`mainBefore.removeAttribute('${attr}');new Promise(r=>setTimeout(()=>r(true),160))`);
+   assert(await expr(`railBefore.parentElement===document.querySelector('.ComposerLayoutRoot')&&!!document.querySelector('canvas.ax-sky')`));
+   assert((await inspect(true)).healthy);
+ }
+ await expr(`window.nextEditor=document.querySelector('.ClippedBody').cloneNode(true);document.querySelector('.ComposerLayoutRoot').append(nextEditor);true`);
+ assert.equal((await inspect(true)).code,'AMBIGUOUS_COMPOSER');
+ await expr(`nextEditor.remove();const old=document.querySelector('.ComposerLayoutRoot');const fresh=document.createElement('div');fresh.className='ComposerLayoutRoot';fresh.append(old.querySelector('.ClippedBody').cloneNode(true));old.replaceWith(fresh);window.dispatchEvent(new Event('blur'));document.documentElement.removeAttribute('data-cx-prism-astra');document.querySelector('.cx-prism-astra-plate')?.remove();true`);
+ assert.equal((await inspect(false)).healthy,false);assert(!await expr('railBefore.isConnected'));
+ assert((await inspect(true)).healthy);
+ assert(await expr(`clientBefore===__codexPrism&&railBefore.parentElement===document.querySelector('.ComposerLayoutRoot')&&document.querySelectorAll('#codex-prism-host').length===1&&document.querySelectorAll('canvas.ax-sky').length===1&&!!document.documentElement.dataset.cxPrismAstra&&document.querySelector('.ProseMirror').textContent===draftBefore`));
+ await expr(`window.dispatchEvent(new Event('focus'));document.querySelector('.cx-prism-astra-plate').remove();true`);
+ assert((await inspect(true)).healthy);assert.equal(await expr(`document.querySelectorAll('canvas.ax-sky').length`),1);
+ // A search result can replace the selected thread before its overlay releases the editor.
+ const destination='0193c332-a245-7000-8000-000000000002';
+ await expr(`mainBefore.inert=true;preview.replaceChildren(document.querySelector('.ClippedBody').cloneNode(true));const box=document.createElement('div');box.className='ComposerLayoutRoot';box.append(preview.firstChild);preview.append(box);document.body.append(preview);document.querySelector('#row').setAttribute('data-app-action-sidebar-thread-id','local:${destination}');true`);
+ assert.equal((await inspect(true)).code,'WAIT_COMPOSER');
+ await expr(`new Promise(r=>setTimeout(()=>r(true),150))`);
+ assert(await expr(`!preview.contains(railBefore)&&!document.querySelector('.ax-mission')`));
+ await expr(`preview.remove();mainBefore.inert=false;true`);await frames();
+ const afterSearch=await inspect(true);assert(afterSearch.healthy&&afterSearch.id===destination);
+ assert.equal(await expr(b.buildTelemetryDeltaExpression(tel)),false);
+ assert.equal(await expr(b.buildTelemetryDeltaExpression({...tel,threadId:destination,mission:null})),true);
+ assert(await expr(`clientBefore===__codexPrism&&railBefore.isConnected&&!document.querySelector('.ax-mission')&&document.querySelectorAll('canvas.ax-sky').length===1`));
+ console.log('Preview x4, duplicate editor, background replacement, lost plate, search jump: same client + rail, draft intact, stale data rejected');
  assert(await expr(b.buildTeardownExpression()));console.log('R10: guard, expiry, recovery passed');
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(folder,'layouts.json'),JSON.stringify(report,null,2));console.log('layouts:',report.length,'keyboard:',report.filter(r=>r.open!==null).length,'lifecycle: passed');
 })().catch(e=>{console.error(e,errors);process.exitCode=1}).finally(()=>{sessionId=undefined;void call('Browser.close')});

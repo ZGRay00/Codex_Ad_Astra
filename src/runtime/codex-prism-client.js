@@ -1724,10 +1724,13 @@
   }
 
   function syncComposer() {
-    const editors = document.querySelectorAll('[class*="ComposerLayoutRoot"] .ProseMirror[contenteditable="true"]');
-    const editor = [...editors].find((candidate) => candidate === document.activeElement && candidate.getClientRects().length)
-      || [...editors].find((candidate) => candidate.getClientRects().length && !candidate.closest('[inert], [aria-hidden="true"]'));
-    const next = editor?.closest('[class*="ComposerLayoutRoot"]') || null;
+    const editors = [...document.querySelectorAll('[class*="ComposerLayoutRoot"] .ProseMirror[contenteditable="true"]')]
+      .filter(el => el.getClientRects().length && !el.closest('[inert], [aria-hidden="true"], [role="dialog"], dialog'));
+    // Never move the rail into a modal, to the body above an inert app, or to
+    // the outgoing editor of a two-editor transition. Wait for a unique target.
+    if (editors.length !== 1) return;
+    const next = editors[0].closest('[class*="ComposerLayoutRoot"]');
+    if (!next?.closest('main, [role="main"]')) return;
     setComposerRoot(next);
     const pane = next?.closest('main');
     projectHome = Boolean(!telemetry.threadId && pane && ![...pane.querySelectorAll('[data-app-action-timeline-scroll]')].some((node) => node.getClientRects().length));
@@ -1923,7 +1926,13 @@
     let sidebarTouched = false;
     let layoutTouched = panel?.missing() || !hostEl.isConnected || (composerRoot && !composerRoot.isConnected);
     for (const rec of records) {
-      if (rec.type === 'attributes') { sidebarTouched = true; continue; }
+      if (rec.type === 'attributes') {
+        if (routeAttrs.includes(rec.attributeName)) sidebarTouched = true;
+        else if (!rec.target.closest?.('[data-cx-prism-ignore]') &&
+          (rec.target.contains?.(composerRoot) || rec.target.matches?.('.ProseMirror, [class*="ComposerLayoutRoot"]') ||
+           (composerRoot?.contains(rec.target) && rec.target.querySelector?.('.ProseMirror')))) layoutTouched = true;
+        continue;
+      }
       const target = rec.target;
       // Ignore our own chart/mascot updates and streamed fragments inside a
       // mounted message. Composer height is tracked by ResizeObserver.
@@ -1945,7 +1954,7 @@
   });
 
   domObserver.observe(document.documentElement, {
-    attributes: true, attributeFilter: routeAttrs, subtree: true, childList: true,
+    attributes: true, attributeFilter: [...routeAttrs, 'aria-hidden', 'inert', 'contenteditable'], subtree: true, childList: true,
   });
   for (const type of ['popstate', 'hashchange']) G.addEventListener(type, syncThread);
   for (const type of ['focus', 'blur']) G.addEventListener(type, syncFocus);
@@ -1980,7 +1989,28 @@
     if (!leaseTimer) leaseTimer = setTimeout(checkLease, 90000);
     return true;
   }
+  // A background window may skip the debounced observer entirely. Reuse its
+  // existing client after the daemon has validated the new main and footer.
+  function reconcileLayout(root) {
+    if (destroyed || !root?.isConnected || document.documentElement !== themeRoot) return;
+    const main = root.closest('main, [role="main"]');
+    const redock = composerRoot !== root || !root.hasAttribute('data-cx-prism-composer') ||
+      !hostEl.isConnected || (astra && hostEl.parentElement !== root) || panel?.missing();
+    if (redock) {
+      syncThread();
+      if (composerRoot === root && !root.hasAttribute('data-cx-prism-composer')) root.setAttribute('data-cx-prism-composer', '');
+      syncComposer();
+    }
+    if (!themeRoot.hasAttribute('data-cx-prism') || !themeRoot.hasAttribute('data-cx-prism-theme') ||
+        (astra && !themeRoot.hasAttribute('data-cx-prism-astra'))) {
+      syncRootAttributes();
+      refreshTheme();
+    } else if (astra && (!main?.hasAttribute('data-cx-prism-astra-surface') || !main.querySelector(':scope > .cx-prism-astra-plate'))) {
+      syncAstra();
+    }
+  }
   G.__codexPrism = {
+    reconcileLayout,
     keepAlive,
     version: '10.2.0',
     getConfig: () => Object.assign({}, cfg),
