@@ -136,14 +136,15 @@
     const base = phase === 'lunar' || phase === 'starfield';
     const palette = base && (astraPalette === 'tide' || astraPalette === 'amber') ? astraPalette : 'original';
     animate = animate && config.motionLevel !== 'subtle' && config.motionLevel !== 'off' &&
-      config.astraOrbit !== 'off' && config.performanceMode !== 'performance';
+      config.performanceMode !== 'performance';
+    const movingSky = animate && config.astraOrbit !== 'off';
     option(phaseAttr, phase);
     option(fontAttr, astraFont === 'system' || astraFont === 'serif' ? astraFont : 'astra');
     option(densityAttr, astraDensity === 'compact' || astraDensity === 'relaxed' ? astraDensity : 'normal');
     option(pathAttr, astraPath === 'wave' || astraPath === 'drift' ? astraPath : 'orbit');
     option(paletteAttr, palette);
     option(glassAttr, astraGlass === 'soft' || astraGlass === 'clear' ? astraGlass : 'solid');
-    option(motionAttr, animate ? 'on' : 'off');
+    option(motionAttr, movingSky ? 'on' : 'off');
     const next = findSurface();
     if (!next) return unmount();
     if (next !== surface || plate?.parentElement !== next || !next.hasAttribute(surfaceAttr)) {
@@ -157,8 +158,8 @@
       sky = G.__cxAstraSkin.createSky?.(plate, surface);
     }
     sky?.sync(phase, animate, config);
-    if (plate.hasAttribute('data-ax-motion') !== Boolean(animate)) {
-      plate.toggleAttribute('data-ax-motion', Boolean(animate));
+    if (plate.hasAttribute('data-ax-motion') !== Boolean(movingSky)) {
+      plate.toggleAttribute('data-ax-motion', Boolean(movingSky));
     }
   }
 

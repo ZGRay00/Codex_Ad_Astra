@@ -1,4 +1,4 @@
-Codex Prism · 孤星 / Astra v1.0.0 — MODIFIED 2026-12-29
+Codex Prism · 孤星 / Astra v1.0.1 — MODIFIED 2026-12-29
 Release: Add a session-scoped recovery guard and bounded retries for the Windows monitor.
 Add a scoped request excerpt and turn status to the task card when no plan or goal exists.
 Independent, unofficial Windows adaptation. GNU GPL v3 only (GPL-3.0-only).
@@ -38,6 +38,8 @@ Downstream changes relative to the code base above (including earlier Astra work
   - R14-R15: six visual phases, a Codex-specific Studio, scheduling,
     typography, sky controls, optional prologue, runtime module selection,
     preference transfer, diagnostics and verified offline upgrades.
+  - v1.0.1: independent sky, pointer glow and click ripple preferences,
+    on-demand pointer drawing and offline upgrade support from v1.0.0.
   - Windows helpers, compatibility guard, offline maintenance, fixtures,
     regression tests, documentation, preview images and Git hygiene rules.
     Preview images depict simulated data, not a live desktop or official assets.

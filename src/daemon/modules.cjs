@@ -25,7 +25,7 @@ function plan(config) {
     'motion-engine':c.motionLevel!=='off', 'vial-core':c.vialModule!=='off',
     'ripple-core':ripple, 'ripple-host':ripple, 'smooth-caret':c.smoothCaret==='on',
     'dual-mascot-rig':!astra && c.mascot!=='off',
-    'astra-studio':astra, 'astra-skin':astra, 'astra-sky':astra && c.astraOrbit==='on',
+    'astra-studio':astra, 'astra-skin':astra, 'astra-sky':astra && [c.astraOrbit,c.astraGlow,c.astraRipple].includes('on'),
     'astra-meter':astra && c.vialModule!=='off', 'astra-dock':astra && c.astraMission==='on',
     'astra-usage':usage, 'astra-capsule':astra && c.astraCapsule==='on', 'astra-flow':flow,
     'astra-organizer':deck && c.astraOrganizer==='on','astra-workbench':deck,'codex-prism-client':true,

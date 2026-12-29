@@ -27,6 +27,8 @@ const SCHEMA = Object.freeze({
   astraUsage: { type: 'enum', values: ['on','off'], default: 'on' },
   astraMission: { type: 'enum', values: ['on', 'off'], default: 'on' },
   astraOrbit: { type: 'enum', values: ['on', 'off'], default: 'on' },
+  astraGlow: { type: 'enum', values: ['on', 'off'], default: 'on' },
+  astraRipple: { type: 'enum', values: ['on', 'off'], default: 'on' },
   astraIntensity: { type: 'enum', values: ['soft', 'normal', 'vivid'], default: 'normal' },
   astraFps: { type: 'enum', values: ['15', '30', '60'], default: '30' },
   astraPalette: { type: 'enum', values: ['original', 'tide', 'amber'], default: 'original' },
@@ -81,6 +83,10 @@ function sanitizeConfig(raw) {
     } else {
       out[k] = spec.default;
     }
+  }
+  // Before 1.0.1 the sky switch also controlled both pointer effects.
+  for (const k of ['astraGlow', 'astraRipple']) {
+    if (!Object.hasOwn(src, k)) out[k] = out.astraOrbit;
   }
   return out;
 }

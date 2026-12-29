@@ -25,7 +25,7 @@ function fixture(t) {
 }
 
 test('R15 disabled code is neither read nor statted; no hidden optional CSS, fonts or linked fragments',t=>{
-  const minimal={...astra,astraOrbit:'off',astraMission:'off',astraDeck:'off',astraCapsule:'off',astraFocus:'off',astraImages:'off',astraReading:'off',vialModule:'off',smoothCaret:'off',motionLevel:'off'};
+  const minimal={...astra,astraOrbit:'off',astraGlow:'off',astraRipple:'off',astraMission:'off',astraDeck:'off',astraCapsule:'off',astraFocus:'off',astraImages:'off',astraReading:'off',vialModule:'off',smoothCaret:'off',motionLevel:'off'};
   const full=loadRuntimeAssets({...astra,astraDrafts:'on'});
   const reads=[],stats=[];
   for(const [name,out] of [['statSync',stats],['readFileSync',reads]]){
@@ -69,6 +69,16 @@ test('R15 transfer strips consent, refuses overwrite and restores legacy default
   assert.throws(()=>exportSettings(path.join(app,'other.json'),config));
   fs.writeFileSync(file,JSON.stringify({workspaceSkin:'astra',astraAlerts:'system',astraDrafts:'on'}));
   assert.deepEqual(importSettings(file,config),astra);assert.deepEqual(load(config),astra);
+});
+test('v1.0.0 complete exports preserve disabled effects; partial and foreign keys are rejected',t=>{
+  const {file,config}=fixture(t);
+  const old={$format:'codex-prism/preferences/1',...astra,astraOrbit:'off'};
+  delete old.astraGlow;delete old.astraRipple;
+  fs.writeFileSync(file,JSON.stringify(old));
+  assert.deepEqual(importSettings(file,config),{...astra,astraOrbit:'off',astraGlow:'off',astraRipple:'off'});
+  for(const change of [{astraGlow:'on'},{astraRipple:'on'},{astraPhase:undefined},{extra:true}]){
+    fs.writeFileSync(file,JSON.stringify({...old,...change}));assert.throws(()=>load(file));
+  }
 });
 test('R15 rejects malformed and nonportable inputs without changing settings',t=>{
   const {config,file}=fixture(t);const original=JSON.stringify(astra);fs.writeFileSync(config,original);

@@ -162,7 +162,7 @@
       if(page==='style')content.append(node('h3',null,'01  /  SPECTRUM'),choice('astraPalette',tr('配色','Palette'),{original:tr('原色','Original'),tide:tr('潮汐','Tide'),amber:tr('琥珀','Amber')}),
         choice('astraGlass',tr('透明度','Glass'),{solid:tr('不透明','Solid'),soft:tr('柔光','Soft'),clear:tr('通透','Clear')}),desc(tr('与特里蒙、孤星破穹两种模式独立搭配。背景强度和帧率仍在 Alt+P。','Use with Lunar or Starfield. Sky intensity and FPS remain in Alt+P.')));
       if(page==='style'){
-        content.append(node('h3',null,'02  /  CODEX  ·  v1.0.0'),node('p','deck-help deck-compat'),
+        content.append(node('h3',null,'02  /  CODEX  ·  v1.0.1'),node('p','deck-help deck-compat'),
           desc(tr('来源与许可：Alt+P → 面板底部 · CREDITS.md','Credits & licenses: Alt+P → panel footer · CREDITS.md')));
         content.prepend(button(tr('打开孤星 Studio','Open Ad Astra Studio'),()=>G.__codexPrism.openAstraStudio(),'primary'));
         showVersion();

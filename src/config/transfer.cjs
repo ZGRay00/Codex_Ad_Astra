@@ -29,7 +29,11 @@ function load(file){
   check(keys.length>0 && !data.includes('\\') && (data.match(/:/g)||[]).length===keys.length);
   const clean=sanitizeConfig(prefs);
   for(const k of keys)check(k==='$format'?prefs[k]===format:Object.hasOwn(SCHEMA,k)&&prefs[k]===clean[k]);
-  if(Object.hasOwn(prefs,'$format'))check(keys.length===Object.keys(SCHEMA).length+1);
+  if(Object.hasOwn(prefs,'$format')) {
+    // A v1.0.0 export must still contain every key in the old schema.
+    const missing=Object.keys(SCHEMA).filter(k=>!Object.hasOwn(prefs,k));
+    check(!missing.length || (missing.length===2 && missing.includes('astraGlow') && missing.includes('astraRipple')));
+  }
   check(clean.astraSchedule!=='on'||clean.astraDayHour!==clean.astraNightHour);
   return clean;
 }

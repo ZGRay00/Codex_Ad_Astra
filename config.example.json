@@ -21,6 +21,8 @@
   "astraUsage": "on",
   "astraMission": "on",
   "astraOrbit": "on",
+  "astraGlow": "on",
+  "astraRipple": "on",
   "astraIntensity": "normal",
   "astraFps": "30",
   "astraPalette": "original",

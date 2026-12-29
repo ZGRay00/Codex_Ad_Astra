@@ -91,6 +91,8 @@
   .as-cards b{overflow-wrap:anywhere}
   .as-swatch{display:block;width:42px;height:42px;border-radius:7px;grid-row:span 2;border:1px solid #80808066;background:linear-gradient(115deg,transparent 48%,var(--ax-accentStrong) 49% 52%,transparent 53%),radial-gradient(circle at center,var(--ax-ochre) 15%,transparent 16% 42%,var(--ax-ink) 43% 45%,transparent 46%),var(--ax-bg)}
   .as-field{justify-content:space-between;min-height:47px;gap:9px;border-bottom:1px solid var(--ax-line);padding:5px 1px;font-weight:600}
+  .as-controls:has([name=astraOrbit]){padding-block:14px}
+  .as-controls:has([name=astraOrbit]) .as-field{min-height:42px;padding-block:3px}
   .as-field select{width:48%;font-weight:500;padding:5px 7px;text-overflow:ellipsis}
   .as-field input[type=checkbox]{appearance:auto;width:19px;height:19px;cursor:pointer}
   .as-field input[type=range]{flex:1;max-width:51%;margin-left:auto;cursor:pointer}
@@ -310,11 +312,13 @@
         note(t('可按 Esc 跳过。低动效、性能优先或强制颜色模式下不播放。','Press Esc to skip. Reduced motion, performance mode or forced colors skip the opening.'));
       } else {
         title(4,t('星空轨迹','Sky choreography'));
-        field('astraOrbit',t('动态背景','Animated sky'));
+        field('astraOrbit',t('动态星空','Animated sky'));
+        field('astraGlow',t('鼠标跟随光晕','Pointer glow'));
+        field('astraRipple',t('鼠标点击波纹','Click ripples'));
         field('astraPath',t('信标轨迹','Beacon path'),[['orbit',t('双轨道','Orbits')],['wave',t('双曲波','Waves')],['drift',t('漂移','Drift')]]);
         field('astraSpeed',t('移动速度','Speed'),{min:25,max:200,step:1});
         field('astraStars',t('动态星点','Moving stars'),{min:0,max:200,step:1});
-        field('astraIntensity',t('背景强度','Intensity'),[['soft',t('轻柔','Soft')],['normal',t('标准','Normal')],['vivid',t('鲜明','Vivid')]]);
+        field('astraIntensity',t('光效强度','Intensity'),[['soft',t('轻柔','Soft')],['normal',t('标准','Normal')],['vivid',t('鲜明','Vivid')]]);
         field('astraFps',t('帧率上限','Frame limit'),['15','30','60'].map(n=>[n,n+' FPS']));
         hint=note('');
       }
@@ -339,7 +343,7 @@
           t('跟随明暗时使用 Lunar / Starfield。基础配色仅用于这两个相位。','Follow switches between Lunar and Starfield. Only these phases use the base palette.');
         if (page==='schedule') hint.textContent=invalid?t('请选择不同的切换时刻。','Choose different start times.'):
           t('日程优先于手动相位，可跨午夜。模拟时刻只影响预览。','Scheduling overrides manual phases and can cross midnight. The time slider only affects this preview.');
-        if (page==='sky') hint.textContent=motion(cfg)?t('仅使用本地绘制。模拟轨迹不代表实际帧率。','Drawn locally. The schematic preview does not measure frame rate.'):
+        if (page==='sky') hint.textContent=motion(cfg)?t('三项可独立开关。预览只演示星空轨迹，鼠标效果请在应用后体验。','Independent switches. Only the sky is previewed. Apply to try pointer effects.'):
           t('低动效、性能优先或强制颜色模式下保持静态。','Reduced motion, performance mode or forced colors keep the sky still.');
         const dirty=Object.keys(edits).length>0;
         status.textContent=invalid?t('日程时刻冲突','Schedule conflict'):dirty?t('尚未应用','Not applied'):t('当前设置','Current settings');

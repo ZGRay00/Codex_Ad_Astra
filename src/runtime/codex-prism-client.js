@@ -484,6 +484,8 @@
     mascot: 'quad',
     performanceMode: 'balanced',
   }, G.__CODEX_PRISM_INIT_CONFIG__ || {});
+  cfg.astraGlow ??= cfg.astraOrbit;
+  cfg.astraRipple ??= cfg.astraOrbit;
   let lastRippleMode = cfg.rippleMode === 'off' ? 'on' : cfg.rippleMode;
 
   const emptyTelemetry = {
@@ -583,8 +585,8 @@
     if (!astra) return;
     const phase = isEffectiveDark() ? 'starfield' : 'lunar';
     if (themeRoot.getAttribute('data-cx-prism-astra') !== phase) themeRoot.setAttribute('data-cx-prism-astra', phase);
-    const animate = !isPaused() && cfg.astraOrbit === 'on' && cfg.motionLevel !== 'off' && cfg.performanceMode !== 'performance';
-    hostEl.toggleAttribute('data-still', !animate);
+    const animate = !isPaused() && cfg.motionLevel !== 'subtle' && cfg.motionLevel !== 'off' && cfg.performanceMode !== 'performance';
+    hostEl.toggleAttribute('data-still', !animate || cfg.astraOrbit !== 'on');
     G.__cxAstraSkin.sync(G.AstraStudio?.phase(cfg,baseDark()) || phase, animate, cfg);
   }
 
@@ -755,7 +757,8 @@
       .ax-modules .ax-module-note{font:400 12px/1.6 var(--ax-label);color:var(--ax-ink2);overflow-wrap:anywhere}
       .ax-modules .ax-module-save{padding:8px 18px;border:1px solid var(--ax-sideBorder);border-radius:8px;cursor:pointer;color:var(--ax-rowActiveInk);background:var(--ax-rowActiveBg)}
       .ax-modules .ax-module-save:disabled{opacity:.6;cursor:default}`;
-    const rows=[['astraMission','任务进度','Tasks'],['astraCapsule','回合监控','Monitor'],['astraOrbit','动态背景','Motion sky'],
+    const rows=[['astraMission','任务进度','Tasks'],['astraCapsule','回合监控','Monitor'],['astraOrbit','动态星空','Animated sky'],
+      ['astraGlow','鼠标跟随光晕','Pointer glow'],['astraRipple','鼠标点击波纹','Click ripples'],
       ['vialModule','上下文仪表','Context meter'],['smoothCaret','平滑光标','Smooth caret'],['astraFocus','焦点保护','Focus guard'],
       ['astraReading','代码与差异','Code & diff'],['astraImages','图片标注','Image markup'],['astraDrafts','本窗草稿','Draft capture'],
       ['astraDeck','工作台 · Alt+J','Flight deck · Alt+J'],['astraLibrary','收藏','Library',1],['astraOutline','目录','Outline',1],
@@ -1213,8 +1216,10 @@
       ['workspaceSkin', zh ? '界面主题' : 'Workspace', ['classic', 'astra']],
       ...(astra ? [
         ['astraMission', zh ? '任务进度' : 'Task progress', ['on', 'off']],
-        ['astraOrbit', zh ? '动态背景' : 'Motion sky', ['on', 'off']],
-        ['astraIntensity', zh ? '背景强度' : 'Intensity', ['soft', 'normal', 'vivid']],
+        ['astraOrbit', zh ? '动态星空' : 'Animated sky', ['on', 'off']],
+        ['astraGlow', zh ? '鼠标跟随光晕' : 'Pointer glow', ['on', 'off']],
+        ['astraRipple', zh ? '鼠标点击波纹' : 'Click ripples', ['on', 'off']],
+        ['astraIntensity', zh ? '光效强度' : 'Intensity', ['soft', 'normal', 'vivid']],
         ['astraFps', zh ? '帧率上限' : 'FPS limit', ['15', '30', '60']],
       ] : []),
       ['palette', tr.palette, ['obsidian', 'warm', 'host']],
@@ -1241,8 +1246,8 @@
       const seg = el('div', 'seg');
       seg.setAttribute('role', 'group');
       seg.setAttribute('aria-label', label);
-      if (key === 'astraOrbit') {
-        sec.title = zh ? '星空、双轨、天幕与指针光效。失焦、性能优先、关闭总动效或系统减少动态效果时暂停。' : 'Stars, orbits, aurora and pointer light pause when unfocused, in performance mode or with motion disabled or reduced.';
+      if (['astraOrbit','astraGlow','astraRipple'].includes(key)) {
+        sec.title = zh ? '星空、光晕和波纹可独立开关。失焦、性能优先、关闭总动效或系统减少动态效果时暂停。' : 'Sky, glow and ripples are independent. All pause when unfocused, in performance mode or with motion disabled or reduced.';
         seg.setAttribute('aria-description', sec.title);
       }
       for (const val of values) {
@@ -1292,7 +1297,7 @@
     resetB.type = 'button';
     resetB.addEventListener('click', () => {
       if (astra) {
-        applyConfigPatch({ astraPhase:'auto',astraSchedule:'off',astraFont:'astra',astraDensity:'normal',astraIntro:'off',astraPath:'orbit',astraSpeed:100,astraStars:100,astraDay:'lunar',astraNight:'starfield',astraDayHour:7,astraNightHour:19,astraOrbit: 'on', astraIntensity: 'normal', astraFps: '30', astraPalette:'original', astraGlass:'solid', astraMission: typeof G.__codexPrismRpc === 'function' ? 'on' : cfg.astraMission,
+        applyConfigPatch({ astraPhase:'auto',astraSchedule:'off',astraFont:'astra',astraDensity:'normal',astraIntro:'off',astraPath:'orbit',astraSpeed:100,astraStars:100,astraDay:'lunar',astraNight:'starfield',astraDayHour:7,astraNightHour:19,astraOrbit: 'on', astraGlow: 'on', astraRipple: 'on', astraIntensity: 'normal', astraFps: '30', astraPalette:'original', astraGlass:'solid', astraMission: typeof G.__codexPrismRpc === 'function' ? 'on' : cfg.astraMission,
           language: 'auto', themeOverride: 'auto',
           opticalGlass: 'on', motionLevel: 'ultra', streamFeather: 'on', vialModule: 'on',
           smoothCaret: 'on', performanceMode: 'balanced' });
@@ -2100,7 +2105,7 @@
   G.__codexPrism = {
     reconcileLayout,
     keepAlive,
-    version: '1.0.0',
+    version: '1.0.1',
     getConfig: () => Object.assign({}, cfg),
     isStudioOpen: () => drawerOpen,
     getTelemetry: publicTelemetry,
@@ -2170,7 +2175,7 @@
     pulseRipple(strength = 1.2) { rippleCtl?.pulse(strength); },
     getDebugState() {
       return {
-        version: '1.0.0',
+        version: '1.0.1',
         mounted: !destroyed && Boolean(document.getElementById(HOST_ID)),
         styleMounted: Boolean(document.getElementById(STYLE_ID)),
         effectiveDark: isEffectiveDark(),

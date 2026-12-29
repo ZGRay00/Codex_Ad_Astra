@@ -108,7 +108,8 @@ test('R14 sky changes paths, velocity and density without additional animation l
     sky.sync(name,true,{astraPath:path,astraSpeed:speed,astraStars:density});
     for(let t=0;t<=400;t+=50){assert.equal(frames.size,1);const [fn]=frames;frames.clear();fn(t)}
     assert.equal(points.length,2);assert(points.flat().every(Number.isFinite));
-    sky.destroy();assert.equal(frames.size,0);return {points,stars};
+    const sample={points,stars};
+    sky.destroy();assert.equal(frames.size,0);assert.equal(stars,0);assert.deepEqual(points,[]);return sample;
   }
   const a=sample('orbit',100,100);
   assert(a.stars>0);assert.equal(sample('wave',100,0).stars,0);

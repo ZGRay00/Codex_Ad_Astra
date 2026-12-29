@@ -1,4 +1,4 @@
-"""Offline maintenance for Codex Prism Astra R9 / public R13 -> v1.0.0. Python >= 3.10."""
+"""Offline maintenance for Codex Prism Astra R9 / public R13 / v1.0.0 -> v1.0.1. Python >= 3.10."""
 import argparse
 from contextlib import contextmanager
 from hashlib import sha256
@@ -177,6 +177,74 @@ R13 = BASE | {
 # SHA-256 of the same 112 files packaged by the original R9 -> R13 packer.
 LEGACY_RECEIPT = b"abac351f1a6fbf81be9573928887da83abe99f7190d258287b97cfe231f32f0b"
 
+# Public v1.0.0 Source (without the two Git files) equals the original update payload.
+# 73 files unchanged from R13. Only this update digest can occur in an old v1.0.0 tag.
+V100_ZIP = "dfecbd70cdabd31756c63fb664090ef21da2d39ba42bef0c657dd19f96e9e207"
+V100_UPDATE = "9542ba6a6bb200460e1871597f3f2cdd33b8605ab3a00bd281a5997a02239d4a"
+V100 = R13 | {
+    "CREDITS.md": "294cc9e681f32784353a8c1a3acfa2802c5b46b3729e23dad7aadd267266b66e",
+    "MAINTENANCE.md": "1b49f3db760f37032e72216f20a715ff3fd3cca621593031e5dbc55d0247cd72",
+    "MEDIA.md": "b38824b289c4b3710f3572259eadbd3ab9af889d1a69d52aab12aa7a25a8980d",
+    "NOTICE": "9a7d19feb0ec0b257eaf04b4c23a4c26db26ffde81aa5629f82c08dc05fb90f1",
+    "Prism-Manager.cmd": "a213651052c40cb7ee23e2f677b4adcc8c164bc162c6b25c7c9e6a7938a77f07",
+    "PrismResident.cs": "5c0d097b50f6a0c2bc5204948b31d1151e724b4f2b55040ccc2955e2f5c187dd",
+    "R10.md": "59d73e4d3e18539b703a08f7ca35fff5b11cf5bbbf067c2fefa79e861d4496fa",
+    "README.md": "0be27ae7fb2702b70887f0a69142f0fbb840afd221e963bf0c15eee677460a6d",
+    "RELEASE_NOTES.md": "12fb901e42255129ecb7b73fe8adf4203188a69a2f11f60ac7eac4450b0ff27d",
+    "bin/auto.cjs": "c6cc20675963b286ad8be799abbaa59b3ac17dc99838717649e84a1fc566a49e",
+    "bin/codex-prism.cjs": "3bef86e80d1a699f84435693b13e2ac83625bf872ca5dc91e4d48a4efc55e9c4",
+    "bin/manager.cjs": "aa526610181720b13fec301271d8fa5a66a475e525729b11628336c89a7a078a",
+    "bin/resident.cjs": "ca0b720e60047dd598379e5d3903f58d108ea6acd93f861fe8e16ff674e1133b",
+    "config.example.json": "d340ca283b8f6fc76e2e252d131a8194e44d2d6a21524672213532bc31b0519a",
+    "package.json": "626c34d4e2145d6e552a3c0fec5b05d2a3f66dc512941789176a3129ecfb4ec3",
+    "preview.png": "dd98779eb260e19084916cb92023ddac8805fce60185c12b128f28df80b6e523",
+    "prism_maintenance.py": "3acc1cbe32d587038d50d9391f6c38fd7f72b546b4f38e7309752a2212031981",
+    "src/config/schema.cjs": "ef0bf8137941257606530db9807f399d1bc4c038bf70961c7a8624133e968eda",
+    "src/config/transfer.cjs": "e1d020be1359789f67a639bd208933f47a3eb12d86204531006bfd64652f221c",
+    "src/daemon/bundle.cjs": "aa47af31afddc4f660f0e92c3c9e3e56a0e9e38612f4792e738a5b27bbeb598a",
+    "src/daemon/modules.cjs": "7a0c89f69e18777938f969fc5a2a659d22aba2094ad0c36c07aa273abd92fd8e",
+    "src/daemon/service.cjs": "56096820de011b0ba9b9fda23ec9f09d46f8cd8239618a16bd843c7db2ee6c81",
+    "src/runtime/astra-capsule.js": "5da6183dc6df68298d95fa7102a31079a0aa2fc4aeb09185567d53852bf40f06",
+    "src/runtime/astra-dock.js": "3b9b55766707b8b738aa43a7807cdb96c88422d0762d3f13900e73c2ff7adcbd",
+    "src/runtime/astra-drafts.css": "9423fca963de16dbf261f0bba08f30d2dc7e787662e02acc0fdc553877c7e726",
+    "src/runtime/astra-drafts.js": "621dc7a8d1df85dc010c058e0468f09433b8edf4b8a953038ec2a5130985a209",
+    "src/runtime/astra-fleet.js": "7752ece51f1ff9041e4a975d78ce8b742d79060f0272f34dc858631c7d960602",
+    "src/runtime/astra-flow.css": "24337f42868a314b407292cdd4656632f5ad5a3390bec124f542a6b5cacdc30a",
+    "src/runtime/astra-flow.js": "19696c6e6c3cd3a711fbd99218f053d80b47acd9ee84e03b1eea1120c4674a1e",
+    "src/runtime/astra-focus.js": "59fced8fd154b870902d9a6ba2ecd64938c9794df89239f1bdd3ddc26b18e1e6",
+    "src/runtime/astra-images.css": "b4105efa5b803e391bb4bb918f092336d7cc5ec4b214fdaae7723f9d10962502",
+    "src/runtime/astra-images.js": "155a904eb33a5a8caf0baea5a0d3572e8997d051a5214e689b8f625d75f4dca1",
+    "src/runtime/astra-library.js": "1ad89c60ad43e7ef2d75fd1fab7e0116e55dfdbd3101efb43430d6e6dcda93f6",
+    "src/runtime/astra-meter.js": "828ca4fd69b0b17626b807850e2961da4d26794fbea4b9ce8cf07ac0fa860760",
+    "src/runtime/astra-outline.js": "3cf3584ac661ac226eec2052f20cad0924444530d592bd011cc5fc70ca9cb4c0",
+    "src/runtime/astra-prompts.js": "dd99736cd52d0262d348d2e1a30590f47ce70fc2ac8a7ca2764686884a3bc70c",
+    "src/runtime/astra-reading.css": "45746dd2ccc52c1393abfd36512e6b3c3508617541c192947f9e9453afd4c7a1",
+    "src/runtime/astra-reading.js": "598ee2de0b6e43b5c7b034c351ca71f159b0fa4c23f51a593ebc0c4bba9abd25",
+    "src/runtime/astra-skin.css": "fa15b2163fc5d581c288592e3e3a0c49b0008b7e4be5342029ac8cb28b32663c",
+    "src/runtime/astra-skin.js": "8e1e8a51a96481bf744ea63bf4d5166aff90ba89bf7ef43a78dd89c62de32ca0",
+    "src/runtime/astra-sky.js": "1ec50234fa98df3602c34c3495bb76c74a50daa1ef12f358d0ba17aee4d2148b",
+    "src/runtime/astra-studio.css": "75c1fd9d87a1e02646b7202b210aa11a410587560894f09ee7cdbf728cc05acc",
+    "src/runtime/astra-studio.js": "43ee6ea8cb5709a30de713156e5035ac1ff27d7373d4db93d0c2f89c013afc9b",
+    "src/runtime/astra-workbench.js": "f918ee23ecc2e99287725b377d0a308d2ac542150de99c5420993171752d8a8d",
+    "src/runtime/codex-prism-client.js": "4321fc92655481ffd08288e660437dd7c060bc52839473ae6bb253fdb7193b06",
+    "src/telemetry/project-overview.cjs": "a5f921be3fd3086ace4d841f4e079a316d3faca7395e91eb008c8ad2d4564453",
+    "src/telemetry/rollout-mission.cjs": "cbd9c85a875179f0f0285576b1490c753e647dd4f8dd04893b5a15bd235e2066",
+    "src/telemetry/window-reader.cjs": "1e47fb8b8c93cb51d8418eaa5c7a2e2b1504676871ba2adf8ab71c6b11063db4",
+    "test/astra-bridge.test.mjs": "fe9235fb4afb9a186dc52f14bb7bc92a7afd4c17fc23a59125f4e8cce0d29129",
+    "test/astra-browser.cjs": "cd868ef30d3e9bec4df3a3f55574cf78ef3effc1f2e15737208dd6ee0f20dc84",
+    "test/astra-capsule.cjs": "cf705c1d88492b4f8eb1788f4d278a34454c74e7e5a5e27d868a79edb2c56f93",
+    "test/astra-deck.cjs": "674fc1fa98718aacbefeb27f6cab2e225e29436e0623dd8da1405832a54f8450",
+    "test/astra-modules.cjs": "15fd382f777057d46bddf57eadc01092c3530911dd3d88f5641ec30203a14bb2",
+    "test/astra-native.cjs": "4f8e1b232c29a4048c7b675ef3ef1e32fb65a33f1d889cfafaec3a2e1af49c3e",
+    "test/astra-r14.test.mjs": "85723cbb1e3e218e15c8f49a757656b5e0e3964ab1962c641c96e3f29f69af66",
+    "test/astra-r15.test.mjs": "4f74b78fc191f2858202abb59ee95c44b083d6b30c88a7563e17a456513f9880",
+    "test/astra-studio.cjs": "a3db6602b5bfe9ba440f2871b955ba390c484ba2a37661111fa0e9056acc7166",
+    "test/auto.test.mjs": "f6e5cf2ef8f2e2c66f424c6e8dc55f30eab08244c4046b63ba3f85169ed14dff",
+    "test/daemon-v2.test.mjs": "ef474b3f3dcad60a3939a30c22395528f86b9cf1faa75fed39247bff246d9efe",
+    "test/maintenance_test.py": "76d9ca7d43b826fd6f45b7db0655a6058621fc77c45580dcec4958fe0026729b",
+    "test/resident.test.mjs": "7d457d03da783322da09f4e5f98f69beb0618d040001f7e4b8ad65e355e0e9a1"
+}
+
 REQUIRED = {
     "CREDITS.md", "RELEASE_NOTES.md", "MEDIA.md", "preview.png", "lunar.png", "starfield.png", "usage.png",
     "prism_maintenance.py", "Maintain-Prism.cmd", "MAINTENANCE.md", "test/maintenance_test.py",
@@ -201,7 +269,9 @@ LOCK, PID = ".prism-maint.lock", ".daemon.pid"
 AUTO_MARKERS = (".prism-auto.enabled", ".prism-auto.lock")
 PENDING, INSTALLED = ".prism-maint.pending", ".prism-maint.installed"
 MAX_FILE, MAX_ARCHIVE, MAX_ENTRIES = 4 << 20, 24 << 20, 144
-FORMAT = "codex-prism/astra-R15/2"
+VERSION = "1.0.1"
+RELEASE = "v" + VERSION
+FORMAT = f"codex-prism/astra-{RELEASE}/3"
 
 
 class Refused(Exception):
@@ -355,7 +425,8 @@ def remove_exact(path, expected, root):
 # interpreted as instructions. Regenerate the exact expected container, including
 # manifest, instead of trusting an arbitrary JSON decoder or ZIP implementation.
 def archive(files, kind="update"):
-    manifest = {"format": FORMAT, "kind": kind, "bases": {"R9": BASE, "R13": R13}, "files": hashes(files)}
+    manifest = {"format": FORMAT, "kind": kind, "bases": {"R9": BASE, "R13": R13, "v1.0.0": V100},
+                "files": hashes(files)}
     content = {"manifest.json": canonical(manifest)}
     content.update(("payload/" + name, data) for name, data in files.items())
     buf = io.BytesIO()
@@ -481,8 +552,8 @@ def health_check(root, files):
             raise Refused(f"健康检查失败：语法或编码异常 {name}") from error
     package = documents["package.json"]
     require(isinstance(package, dict) and package.get("name") == "codex-prism-astra"
-            and package.get("version") == "1.0.0" and isinstance(documents["config.example.json"], dict),
-            "不是预期的 v1.0.0，或配置示例格式异常")
+            and package.get("version") == VERSION and isinstance(documents["config.example.json"], dict),
+            f"不是预期的 {RELEASE}，或配置示例格式异常")
     fonts = documents["src/runtime/fonts/provenance.json"]
     expected = {Path(name).name: digest(data) for name, data in files.items() if name.endswith(".woff2")}
     require(isinstance(fonts, list) and len(fonts) == len(expected)
@@ -503,7 +574,8 @@ def health_check(root, files):
 def pack(source, baseline, output):
     root, out = local(source), local(output)
     require(root not in out.parents and out.suffix.lower() == ".zip", "请输出到源码目录外的新 ZIP 文件")
-    require(digest(read_file(local(baseline), MAX_ARCHIVE)) in (R9_ZIP, R13_ZIP), "不是指定的 R9 或公开 R13 基线 ZIP")
+    require(digest(read_file(local(baseline), MAX_ARCHIVE)) in (R9_ZIP, R13_ZIP, V100_ZIP),
+            "不是指定的 R9、公开 R13 或 v1.0.0 基线 ZIP")
     with exclusive(root):
         require(inspect(root / PENDING, missing=True) is None, "存在未完成事务")
         names = BASE.keys() | REQUIRED
@@ -540,8 +612,9 @@ def snapshot(root, names):
 
 
 def backup_path(root, version, expected):
-    # Keep legacy R9 -> R13 backups intact even when the file table is identical.
-    return root / f"Prism-backup-{version}-v2-{digest(canonical(expected))}.zip"
+    # A prior v2 backup can have the same file-table digest but a different manifest.
+    # Leave it in place for the v1.0.0 tool after rollback, even on a second update.
+    return root / f"Prism-backup-{version}-v3-{digest(canonical(expected))}.zip"
 
 
 def backup(root, version, expected, files=None):
@@ -587,13 +660,18 @@ def reconcile(root, before, after, old_receipt, new_receipt):
 
 
 def origins():
-    # Only the pinned legacy digest may be replaced and restored, never arbitrary metadata.
-    return {"R9": ("R9", BASE, None), "R13": ("R13", R13, None),
-            "R13-legacy": ("R13", R13, LEGACY_RECEIPT)}
+    # Bind an exact previous receipt to each origin. Never parse a user-supplied
+    # version or digest into a path, or copy arbitrary metadata into the journal.
+    result = {"R9": ("R9", BASE, None), "R13": ("R13", R13, None),
+              "R13-legacy": ("R13", R13, LEGACY_RECEIPT), "v1.0.0": ("v1.0.0", V100, None)}
+    for source in ("R9", "R13", "R13-legacy"):
+        prior = f"v1.0.0:{source}:{V100_UPDATE}".encode("ascii")
+        result["v1.0.0-" + source] = ("v1.0.0", V100, prior)
+    return result
 
 
 def install_tag(origin, pin):
-    return f"v1.0.0:{origin}:{pin.lower()}".encode("ascii")
+    return f"{RELEASE}:{origin}:{pin.lower()}".encode("ascii")
 
 
 def identify(current, receipt):
@@ -602,9 +680,11 @@ def identify(current, receipt):
         if actual == expected and receipt == old_tag:
             return origin
     diffs = [sorted(k for k in actual.keys() | expected.keys() if actual.get(k) != expected.get(k))
-             for expected in (BASE, R13)]
-    raise Refused("非精确 R9/公开 R13：凭据不符、受管文件漂移或同名冲突；最近基线差异："
-                  + ", ".join(min(diffs, key=len)[:5]))
+             for expected in (BASE, R13, V100)]
+    closest = min(diffs, key=len)
+    require(closest, "受管文件符合基线，但安装凭据与该版本不匹配")
+    raise Refused("非精确 R9/公开 R13/v1.0.0：受管文件漂移或同名冲突；最近基线差异："
+                  + ", ".join(closest[:5]))
 
 
 def preflight(root, version, expected, current, target):
@@ -662,7 +742,7 @@ def transaction(root, op, base, target, origin, tag, recovery=False):
         except BaseException as error:
             raise Refused(f"事务失败（{original}），自动恢复未完成（{error}）。不要启动，排除故障后运行 recover") from error
         raise Refused(f"事务失败，已恢复到操作前版本：{original}") from original
-    return f"已更新至 v1.0.0（原 {version}，健康检查通过）" if op == "update" else f"已回滚至 {version}"
+    return f"已更新至 {RELEASE}（原 {version}，健康检查通过）" if op == "update" else f"已回滚至 {version}"
 
 
 def maintain(action, root, package=None, sha256=None):
@@ -689,22 +769,22 @@ def maintain(action, root, package=None, sha256=None):
             version, expected, _ = origins()[origin]
             base = backup(root, version, expected)
             if op == b"rollback":
-                target = backup(root, "v1.0.0", hashes(target))
+                target = backup(root, RELEASE, hashes(target))
             return transaction(root, op.decode("ascii"), base, target, origin, tag, recovery=True)
         current = snapshot(root, target)
         if current == target:
             require(receipt is None or receipt in tags, "此目录已由其他版本管理或凭据有误")
             if action in ("preflight", "update"):
                 health_check(root, current)
-                return "已经是同一 v1.0.0，健康检查通过，无需更新"
+                return f"已经是同一 {RELEASE}，健康检查通过，无需更新"
             if action == "backup":
-                backup(root, "v1.0.0", hashes(target), current)
-                return "v1.0.0 备份完成"
+                backup(root, RELEASE, hashes(target), current)
+                return f"{RELEASE} 备份完成"
             require(receipt in tags, "未找到本次安装凭据，不能回滚独立安装版")
             origin = tags[receipt]
             version, expected, _ = origins()[origin]
             base = backup(root, version, expected)
-            target = backup(root, "v1.0.0", hashes(target), current)
+            target = backup(root, RELEASE, hashes(target), current)
             return transaction(root, action, base, target, origin, receipt)
         origin = identify(current, receipt)
         version, expected, _ = origins()[origin]
@@ -713,7 +793,7 @@ def maintain(action, root, package=None, sha256=None):
         if action in ("preflight", "update"):
             preflight(root, version, expected, current, target)
             if action == "preflight":
-                return f"{version} → v1.0.0 预检通过，未更新"
+                return f"{version} → {RELEASE} 预检通过，未更新"
         base = backup(root, version, expected, current)
         if action == "backup":
             return f"{version} 备份完成"
@@ -725,8 +805,8 @@ def prompt_path(label):
 
 
 def menu():
-    print("孤星 R9 / 公开 R13 → v1.0.0 本地维护\n请先卸载登录集成，正常退出 Prism 和 Codex。请从外部可信目录操作。")
-    print("1 备份旧版    2 一键更新到 v1.0.0    3 回滚至原版    4 恢复中断事务    5 备份 v1.0.0    6 仅预检    0 退出")
+    print(f"孤星 R9 / 公开 R13 / v1.0.0 → {RELEASE} 本地维护\n请先卸载登录集成，正常退出 Prism 和 Codex。请从外部可信目录操作。")
+    print(f"1 备份旧版    2 一键更新到 {RELEASE}    3 回滚至原版    4 恢复中断事务    5 备份 {RELEASE}    6 仅预检    0 退出")
     choice = input("请选择：").strip()
     if choice == "0":
         return

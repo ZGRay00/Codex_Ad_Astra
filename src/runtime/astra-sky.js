@@ -46,6 +46,7 @@
     let width = 0, height = 0, phase, ink, colors, halos;
     let allowed = false, disposed = false, running = false, raf = 0;
     let last = null, due = 0, seconds = 0, gain = 1, interval = 1000/30;
+    let orbit = false, follow = false, ripple = false, painted = false;
     let pointer = null, pulses = [];
     let path, speed = 1, density = 1, elapsed = 0;
     const stars = Array.from({length:240}, (_,i) => ({
@@ -60,9 +61,7 @@
     function circle(x,y,r) {
       ctx.beginPath(); ctx.arc(x,y,r,0,tau);
     }
-    function draw(t) {
-      const w = width, h = height;
-      ctx.clearRect(0,0,w,h);
+    function background(t,w,h) {
       // Warm and cool luminous fronts travel independently across opposite horizons.
       glow(2,w*(.68+.26*Math.sin(t*.29)),h*(.04+.09*Math.sin(t*.43)),w*.47,h*.39,.19);
       glow(1,w*(.27+.23*Math.cos(t*.26)),h*(.91+.07*Math.cos(t*.38)),w*.41,h*.38,.15);
@@ -97,11 +96,16 @@
         ctx.globalAlpha=1; circle(x,y,4); ctx.fill();
         ctx.fillStyle=phase==='starfield'?'#fff6cd':'#fff'; circle(x,y,2); ctx.fill();
       }
+    }
+    function draw() {
+      ctx.clearRect(0,0,width,height);
+      if (running && orbit) background(seconds,width,height);
       if (pointer) {
         const [x,y]=pointer;
         glow(2,x,y,136,136,.28); glow(0,x,y,38,38,.23);
       }
-      pulses=pulses.filter(p=>elapsed-p.t<.94);
+      if (pulses.length) pulses=pulses.filter(p=>elapsed-p.t<.94);
+      painted=!!((running && orbit) || pointer || pulses.length);
       for (const p of pulses) {
         const k=(elapsed-p.t)/.94;
         for (let j=0;j<2;j++) {
@@ -110,25 +114,51 @@
         }
       }
     }
+    function request() {
+      if (running && !raf) raf=G.requestAnimationFrame(frame);
+    }
     function frame(now) {
       raf=0;
       if (!running || !plate.isConnected || document.hidden) return reconcile();
-      if (now+.6>=due) {
-        // Integrate speed changes; keep pointer responses on real time.
-        const dt=last===null?0:Math.max(0,Math.min(120,now-last))/1000;
-        elapsed+=dt; seconds+=dt*speed;
-        last=now; due=due && now-due<interval ? due+interval : now+interval;
-        draw(seconds);
+      if (now+.6<due) return request();
+      // Integrate speed changes; keep pointer responses on real time.
+      const dt=last===null?0:Math.max(0,Math.min(120,now-last))/1000;
+      elapsed+=dt;
+      if (orbit) seconds+=dt*speed;
+      last=now; due=due && now-due<interval ? due+interval : now+interval;
+      draw();
+      if (orbit || pulses.length) request();
+      else last=null; // The backing store retains a stationary glow without a loop.
+    }
+    // Erase removed layers synchronously, even if there will be no next frame.
+    function flush() {
+      if (!running || (!orbit && !pulses.length)) {
+        if (raf) G.cancelAnimationFrame(raf);
+        last=null; due=raf=0;
       }
-      raf=G.requestAnimationFrame(frame);
+      if (painted || pointer || pulses.length) draw();
+    }
+    let moving=false, clicking=false;
+    function listen(type,fn,on) {
+      const capture=type!=='pointerleave';
+      if (on) surface.addEventListener(type,fn,{capture,passive:true});
+      else surface.removeEventListener(type,fn,capture);
     }
     function reconcile() {
       const active=!!(allowed && width && height && plate.isConnected && !disposed && !document.hidden && !reduce.matches && !contrast.matches);
+      // Ripple-only never needs a movement listener or a layout read on hover.
+      const move=active && follow, click=active && ripple;
+      if (moving!==move) listen('pointermove',position,move);
+      if (clicking!==click) listen('pointerdown',position,click);
+      if ((moving || clicking)!==(move || click)) {
+        listen('pointerleave',leave,move || click);
+        listen('pointercancel',leave,move || click);
+      }
+      moving=move; clicking=click;
       if (active===running) return;
-      running=active;canvas.hidden=!active;
-      if (raf) G.cancelAnimationFrame(raf);
-      last=null; due=raf=0;pointer=null;pulses=[];
-      if (active) raf=G.requestAnimationFrame(frame);
+      running=active; canvas.hidden=!active;
+      if (!active) { pointer=null; pulses=[]; flush(); }
+      else if (orbit) request();
     }
     const observer = new G.ResizeObserver(([entry])=>{
       if (disposed) return;
@@ -138,26 +168,34 @@
         canvas.width=Math.max(1,Math.floor(width*scale)); canvas.height=Math.max(1,Math.floor(height*scale));
         ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
         due=0;
-      }
+      } else canvas.width=0;
+      painted=false;
       reconcile();
+      if (pointer) request();
     });
     observer.observe(plate);
-    function leave() { pointer=null; }
+    function leave() {
+      if (!pointer && !pulses.length) return;
+      pointer=null; pulses=[]; flush();
+    }
     function position(e) {
-      if (!running || e.isPrimary===false || (e.type==='pointerdown' && e.button!==0)) return;
+      const click=e.type==='pointerdown';
+      if (!running || e.isPrimary===false || (click && e.button!==0)) return;
+      const track=follow && e.pointerType!=='touch';
+      if (!track && !(click && ripple)) return;
       if (e.target?.closest?.('#codex-prism-host,[role="dialog"],[role="menu"],[data-cx-prism-ignore]')) return leave();
       const r=plate.getBoundingClientRect();
       if (!r.width || !r.height) return leave();
       const x=(e.clientX-r.left)*width/r.width, y=(e.clientY-r.top)*height/r.height;
       if (x<0 || y<0 || x>width || y>height) return leave();
-      pointer=e.pointerType==='touch'?null:[x,y];
-      if (e.type==='pointerdown') {
+      if (track && (pointer?.[0]!==x || pointer[1]!==y)) {
+        pointer=[x,y]; request();
+      }
+      if (click && ripple) {
         if (pulses.length===5) pulses.shift();
-        pulses.push({x,y,t:elapsed});
+        pulses.push({x,y,t:elapsed}); request();
       }
     }
-    const events={pointermove:position,pointerdown:position,pointerleave:leave,pointercancel:leave};
-    for (const [type,fn] of Object.entries(events)) surface.addEventListener(type,fn,{capture:type!=='pointerleave',passive:true});
     for (const mq of [reduce,contrast]) mq.addEventListener('change',reconcile);
     return {
       sync(next,animate,cfg={}) {
@@ -165,7 +203,8 @@
         const samples=samplesByPhase.get(next) || palette[next==='starfield'?1:0];
         path=cfg.astraPath==='wave'||cfg.astraPath==='drift'?cfg.astraPath:'orbit';
         speed=percent(cfg.astraSpeed,25); density=percent(cfg.astraStars,0);
-        if (colors!==samples) {
+        const recolor=colors!==samples;
+        if (recolor) {
           phase=next; colors=samples; ink=colors[3];
           halos=colors.slice(0,3).map(halo);
           due=0;
@@ -174,12 +213,22 @@
         if (strength!==gain || !canvas.style.opacity) { gain=strength; canvas.style.opacity=String(gain); }
         const nextInterval=1000/(cfg.astraFps==='15'?15:cfg.astraFps==='60'?60:30);
         if (interval!==nextInterval) { interval=nextInterval; due=0; }
-        allowed=!!animate; reconcile();
+        const previousOrbit=orbit;
+        orbit=cfg.astraOrbit!=='off';
+        follow=cfg.astraGlow==null ? orbit : cfg.astraGlow==='on';
+        ripple=cfg.astraRipple==null ? orbit : cfg.astraRipple==='on';
+        const removed=(previousOrbit && !orbit) || (!follow && pointer) || (!ripple && pulses.length);
+        if (!follow) pointer=null;
+        if (!ripple && pulses.length) pulses=[];
+        allowed=!!animate && (orbit || follow || ripple);
+        reconcile();
+        if (!running) return;
+        if (removed) flush();
+        if (orbit || (recolor && pointer)) request();
       },
       destroy() {
         disposed=true;reconcile();observer.disconnect();
         for (const mq of [reduce,contrast]) mq.removeEventListener('change',reconcile);
-        for (const [type,fn] of Object.entries(events)) surface.removeEventListener(type,fn,type!=='pointerleave');
         canvas.remove();canvas.width=canvas.height=0;
       },
     };

@@ -38,7 +38,7 @@ const report=[];
  const record={type:'response_item',payload:{type:'function_call',name:'update_plan',call_id:'test',arguments:JSON.stringify({plan:mission.plan.map(p=>({...p,status:p.status==='inProgress'?'in_progress':p.status}))})}};
  const ack={type:'response_item',payload:{type:'function_call_output',call_id:'test',output:'Plan updated'}};
  append({type:'session_meta',payload:{id:threadId}},start('fixture-turn'),record,ack);
- const debug=await mount(cfg,{...await read(threadId),threadId});assert(debug.mounted);assert.equal(await expr('__codexPrism.getDebugState().version'),'1.0.0');assert.equal(await expr('__codexPrism.version'),'1.0.0');assert(!JSON.stringify(debug).includes('采样'));await frames();
+ const debug=await mount(cfg,{...await read(threadId),threadId});assert(debug.mounted);assert.equal(await expr('__codexPrism.getDebugState().version'),'1.0.1');assert.equal(await expr('__codexPrism.version'),'1.0.1');assert(!JSON.stringify(debug).includes('采样'));await frames();
  assert.equal((await expr(state)).steps,'2/4');assert.equal(await expr(`document.querySelector('.ax-objective').hidden`),true);
  append(start('turn-1'));await delta(await read(threadId));assert.equal((await expr(state)).open,null);
  append(record);assert.equal((await read(threadId)).mission,null);
@@ -150,14 +150,14 @@ const report=[];
  await config({astraMission:'off'});assert.equal((await expr(state)).open,null);await config({astraMission:'on',astraOrbit:'off'});await delta(tel);
  await expr(`sh('.vial-box').click()`);await frames();assert(await expr(`sh('.usage').matches(':popover-open')&&!!sh('canvas')`));await shot('usage');
  await expr(`__codexPrism.openStudio()`);await frames();await expr(`Promise.all(sh('.drawer').getAnimations().map(a=>a.finished)).then(()=>true)`);await shot('studio');assert(await expr(`!/(吉祥物|剧场|涟漪|背景样式)/.test(sh('.drawer').textContent)&&sh('.drawer').textContent.includes('孤星')`));
- for(const [label,index,key,value] of [['动态背景',0,'astraOrbit','on'],['背景强度',2,'astraIntensity','vivid'],['帧率上限',0,'astraFps','15']]) {
+ for(const [label,index,key,value] of [['动态星空',0,'astraOrbit','on'],['鼠标跟随光晕',1,'astraGlow','off'],['鼠标点击波纹',1,'astraRipple','off'],['光效强度',2,'astraIntensity','vivid'],['帧率上限',0,'astraFps','15']]) {
   await expr(`sh('[aria-label="${label}"]').children[${index}].click()`);await frames();
   assert.equal(await expr(`rpc.at(-1).patch.${key}`),value);assert.equal(await expr(`__codexPrism.getConfig().${key}`),value);
  }
  assert(await expr('!sky.c.hidden && sky.c.style.opacity==="1"'));await config({astraIntensity:'normal',astraFps:'30'});
  const panelLayout=`(()=>{const d=sh('.drawer:not(.usage)'),r=d.getBoundingClientRect();return {horizontal:d.scrollWidth-d.clientWidth,vertical:d.scrollHeight-d.clientHeight,visible:r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,remaining:d.scrollHeight-d.clientHeight-d.scrollTop}})()`;
  const contrast=`(()=>{const d=sh('.drawer:not(.usage)');const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});const lum=s=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=s;ctx.fillRect(0,0,1,1);const rgba=ctx.getImageData(0,0,1,1).data;if(rgba[3]!==255)throw Error('expected opaque '+s);return [...rgba].slice(0,3).map(v=>v/255).reduce((a,v,i)=>a+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0)};return ['.seg-btn[aria-pressed=false]','.credits','.seg-btn[aria-pressed=true]'].map(sel=>{const e=d.querySelector(sel);const bg=e.matches('[aria-pressed=true]')?e:e.parentElement;const l=lum(getComputedStyle(e).color),b=lum(getComputedStyle(bg).backgroundColor);return (Math.max(l,b)+.05)/(Math.min(l,b)+.05)})})()`;
- const aa={dark:await expr(contrast)};assert(await expr(`sh('.sec[title]').title.includes('性能优先')&&sh('.sec[title] .sec-lbl').textContent==='动态背景'`));
+ const aa={dark:await expr(contrast)};assert(await expr(`sh('.sec[title]').title.includes('性能优先')&&sh('.sec[title] .sec-lbl').textContent==='动态星空'`));
  const settled=()=>expr(`Promise.all(sh('.drawer').getAnimations({subtree:true}).map(a=>a.finished)).then(()=>true)`);
  await config({themeOverride:'light'});await settled();aa.light=await expr(contrast);assert(Object.values(aa).flat().every(x=>x>=4.5&&x<=21),JSON.stringify(aa));fs.writeFileSync(path.join(folder,'contrast.json'),JSON.stringify(aa));await shot('studio-light');await config({themeOverride:'dark'});await settled();
  const regular=await expr(panelLayout);assert.equal(regular.vertical,0,JSON.stringify(regular));assert.equal(regular.horizontal,0);assert(regular.visible);

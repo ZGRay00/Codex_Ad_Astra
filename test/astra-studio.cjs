@@ -6,7 +6,7 @@ module.exports = async function checkStudio({expr, call, config, frames, shot, r
   const saved = await expr('__codexPrism.getConfig()');
   const initial = {themeOverride:'light',language:'zh-CN',astraPhase:'auto',astraSchedule:'off',astraDay:'lunar',astraNight:'starfield',
     astraDayHour:7,astraNightHour:19,astraFont:'astra',astraDensity:'normal',astraIntro:'off',astraPalette:'original',
-    astraPath:'orbit',astraSpeed:100,astraStars:100,astraOrbit:'on',motionLevel:'ultra',performanceMode:'balanced'};
+    astraPath:'orbit',astraSpeed:100,astraStars:100,astraOrbit:'on',astraGlow:'on',astraRipple:'on',motionLevel:'ultra',performanceMode:'balanced'};
   const open = async page => {await expr(`__codexPrism.openAstraStudio('${page}');true`); await frames();
     assert(await expr(`sh('.ax-studio')?.matches(':modal') && sh('.ax-studio [aria-current]').dataset.page==='${page}'`));};
   const d = s => `sh('.ax-studio ${s}')`;
@@ -20,7 +20,11 @@ module.exports = async function checkStudio({expr, call, config, frames, shot, r
     return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight && [dialog,...dialog.querySelectorAll('.as-head,.as-nav,.as-body,.as-controls,.as-preview,.as-foot')].every(e=>e.scrollWidth<=e.clientWidth+1)})()`);
   await resize(1280,820); await config(initial);
   assert(!await expr(`!!sh('.ax-intro')`));
-  await open('phase'); const before=await count();
+  await open('sky');assert(await input('astraGlow'));assert(await input('astraRipple'));await frames();
+  assert(await layout());await shot('sky-switches');await click('.as-apply');await frames();
+  assert.deepEqual(await expr(`rpc.filter(m=>m.action==='updateConfig').at(-1).patch`),{astraGlow:'off',astraRipple:'off'});
+  assert.equal(await expr('__codexPrism.getConfig().astraOrbit'),'on');
+  await config(initial);await open('phase'); const before=await count();
   await shot('r14-studio');
   for(const [i,key] of names.entries()) {
     await click(`button[data-phase="${key}"]`);
