@@ -1,0 +1,73 @@
+/* Ad Astra Studio • phase overlays. The root retains its Lunar / Starfield
+ * polarity, so original surfaces and existing HUD components inherit updates.
+ * Shadow parts give the simulation its own tokens without touching that root. */
+html[data-cx-prism-astra] #codex-prism-host::part(ax-lunar) {
+  --ax-bg:#f3f1e8; --ax-elev:#faf9f3; --ax-ink:#181a1f; --ax-accentStrong:#85221c; --ax-ochre:#e59a38; --ax-teal:#74b8ae;
+}
+html[data-cx-prism-astra] #codex-prism-host::part(ax-starfield) {
+  --ax-bg:#111317; --ax-elev:#1b1f26; --ax-ink:#f4f2ea; --ax-accentStrong:#ff8e84; --ax-ochre:#ebb04c; --ax-teal:#7ec5ba;
+}
+html[data-cx-prism-astra] #codex-prism-host::part(ax-lunar-tide) {
+  --ax-bg:#edf5f4; --ax-elev:#f7fbfb; --ax-ink:#112930; --ax-accentStrong:#00574f; --ax-ochre:#486dc1; --ax-teal:#46aec0;
+}
+html[data-cx-prism-astra] #codex-prism-host::part(ax-starfield-tide) {
+  --ax-bg:#0a1921; --ax-elev:#142b35; --ax-ink:#ecfaf9; --ax-accentStrong:#79edd1; --ax-ochre:#81a5ff; --ax-teal:#71d3ed;
+}
+html[data-cx-prism-astra] #codex-prism-host::part(ax-lunar-amber) {
+  --ax-bg:#faf1df; --ax-elev:#fffaf1; --ax-ink:#302219; --ax-accentStrong:#743b00; --ax-ochre:#cf6251; --ax-teal:#499b94;
+}
+html[data-cx-prism-astra] #codex-prism-host::part(ax-starfield-amber) {
+  --ax-bg:#1e1915; --ax-elev:#32291f; --ax-ink:#fff3de; --ax-accentStrong:#ffcb75; --ax-ochre:#fa8f7c; --ax-teal:#79c3b8;
+}
+html[data-cx-prism-astra][data-cx-prism-astra-phase="rhine"],
+html[data-cx-prism-astra] #codex-prism-host::part(ax-rhine) {
+  --ax-bg:#f2ecdf; --ax-bg2:#e9dfce; --ax-side:#e6dbc7; --ax-elev:#fffaf0; --ax-pop:#f7efde;
+  --ax-ink:#2a2119; --ax-ink2:#544637; --ax-ink3:#66533e;
+  --ax-accent:#ae4612; --ax-accentHover:#913904; --ax-accentStrong:#8d3300; --ax-ochre:#c87d16; --ax-teal:#729983;
+  --ax-rowActiveBg:#37261b; --ax-rowActiveInk:#fff9ed; --ax-terminalBg:#26221f; --ax-terminalHead:#191612;
+  --ax-legend:'RL-03  /  FIELD NOTES'; --ax-dialAngle:25deg;
+  --ax-grid:repeating-linear-gradient(transparent 0 26px,var(--ax-gridMajor) 26px 27px),linear-gradient(90deg,transparent 19%,var(--ax-gridMinor) 19% calc(19% + 1px),transparent 0);
+  --ax-gridSize:100% 27px,100% 100%;
+}
+html[data-cx-prism-astra][data-cx-prism-astra-phase="stasis"],
+html[data-cx-prism-astra] #codex-prism-host::part(ax-stasis) {
+  --ax-bg:#161615; --ax-bg2:#201e19; --ax-side:#11100e; --ax-elev:#24221c; --ax-pop:#211e18;
+  --ax-ink:#fff4d9; --ax-ink2:#d9cbb4; --ax-ink3:#b4a994;
+  --ax-accent:#e9a63d; --ax-accentHover:#ffc862; --ax-accentStrong:#ffcf7e; --ax-ochre:#e47b46; --ax-teal:#b4b588;
+  --ax-rowActiveBg:#ffcf7e; --ax-rowActiveInk:#241d11; --ax-terminalBg:#181711; --ax-terminalHead:#100f0c;
+  --ax-legend:'ST-04  /  HOLD POSITION'; --ax-starOpacity:.2; --ax-dialAngle:-32deg;
+  --ax-grid:linear-gradient(30deg,var(--ax-gridMajor) 1px,transparent 1px),repeating-linear-gradient(120deg,transparent 0 42px,var(--ax-gridMinor) 42px 43px),repeating-linear-gradient(60deg,transparent 0 42px,var(--ax-gridMinor) 42px 43px);
+  --ax-gridSize:86px 86px,100% 100%,100% 100%;
+}
+html[data-cx-prism-astra][data-cx-prism-astra-phase="monochrome"],
+html[data-cx-prism-astra] #codex-prism-host::part(ax-monochrome) {
+  --ax-bg:#f6f6f6; --ax-bg2:#e9e9e9; --ax-side:#ededed; --ax-elev:#fff; --ax-pop:#fcfcfc;
+  --ax-ink:#131313; --ax-ink2:#444; --ax-ink3:#585858;
+  --ax-accent:#353535; --ax-accentHover:#111; --ax-accentStrong:#161616; --ax-ochre:#686868; --ax-teal:#aaa;
+  --ax-rowActiveBg:#181818; --ax-rowActiveInk:#fff; --ax-legend:'PR-05  /  ARCHIVE 525i';
+}
+html[data-cx-prism-astra][data-cx-prism-astra-phase="cathode"],
+html[data-cx-prism-astra] #codex-prism-host::part(ax-cathode) {
+  --ax-bg:#131313; --ax-bg2:#1b1b1b; --ax-side:#0d0d0d; --ax-elev:#202020; --ax-pop:#1e1e1e;
+  --ax-ink:#f6f6f6; --ax-ink2:#ccc; --ax-ink3:#aaa;
+  --ax-accent:#d3d3d3; --ax-accentHover:#eee; --ax-accentStrong:#fff; --ax-ochre:#999; --ax-teal:#ddd;
+  --ax-rowActiveBg:#ddd; --ax-rowActiveInk:#121212; --ax-legend:'FR-06  /  PHOSPHOR'; --ax-starOpacity:.3;
+}
+html[data-cx-prism-astra]:is([data-cx-prism-astra-phase="rhine"], [data-cx-prism-astra-phase="stasis"],
+  [data-cx-prism-astra-phase="monochrome"], [data-cx-prism-astra-phase="cathode"]) {
+  --ax-line:color-mix(in srgb,var(--ax-ink) 17%,var(--ax-bg)); --ax-lineSoft:color-mix(in srgb,var(--ax-ink) 9%,var(--ax-bg));
+  --ax-sideBorder:color-mix(in srgb,var(--ax-ink) 22%,var(--ax-side)); --ax-sideSep:color-mix(in srgb,var(--ax-ink) 14%,transparent);
+  --ax-sideHover:color-mix(in srgb,var(--ax-accent) 9%,transparent); --ax-accentSoft:color-mix(in srgb,var(--ax-accent) 14%,transparent);
+  --ax-accentRing:color-mix(in srgb,var(--ax-accent) 36%,transparent); --ax-halo:var(--ax-accentSoft); --ax-codeBg:var(--ax-bg2);
+  --ax-horizon:color-mix(in srgb,var(--ax-teal) 11%,transparent); --ax-glowSecondary:color-mix(in srgb,var(--ax-ochre) 10%,transparent);
+  --ax-gridMajor:color-mix(in srgb,var(--ax-ink) 10%,transparent); --ax-gridMinor:color-mix(in srgb,var(--ax-ink) 5%,transparent);
+  --ax-rowActiveSub:color-mix(in srgb,var(--ax-rowActiveInk) 80%,var(--ax-rowActiveBg));
+  & .cx-prism-astra-plate::after { content:'ASTRA LAB  //  REFERENCE PLATE'; }
+  &:is([data-cx-prism-astra-phase="monochrome"],[data-cx-prism-astra-phase="cathode"]) {
+    --ax-warn:var(--ax-ink); --ax-positive:var(--ax-ink2); --ax-chrome:#111; --ax-chromeInk:#fff;
+    --ax-terminalBg:#181818; --ax-terminalHead:#101010; --ax-terminalInk:#eee;
+    --ax-grid:repeating-linear-gradient(transparent 0 3px,var(--ax-gridMinor) 3px 4px),radial-gradient(circle at center,var(--ax-gridMajor) 1px,transparent 1.5px);
+    --ax-gridSize:100% 4px,24px 24px;
+  }
+}
+html[data-cx-prism-astra]:is([data-cx-prism-astra-path="wave"],[data-cx-prism-astra-path="drift"]) .cx-prism-astra-plate > svg > .ax-track-guide { display:none; }

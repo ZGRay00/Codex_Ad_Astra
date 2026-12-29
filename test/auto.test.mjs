@@ -68,6 +68,20 @@ test('installer: portable state cannot target arbitrary files',async t=>{
   state.links[0]=at('private');fs.writeFileSync(at('private'),'watch');fs.writeFileSync(p,JSON.stringify(state));
   await assert.rejects(run('uninstall'),/记录/);assert.equal(fs.readFileSync(at('private'),'utf8'),'watch');
 });
+test('installer: guard and worker have separate status; history survives pause without implying health',async t=>{
+  const {run,at,host}=setup(t);await run('install');host.guard=()=>false;
+  const value='2026-12-29T04:16:01Z RETRY_2_-2';fs.writeFileSync(at('.prism-auto.recovery'),value);
+  const s=await run('status');assert.equal(s.monitor,true);assert.equal(s.guard,false);assert.deepEqual(s.events,[value]);
+  await run('pause');host.guard=()=>true;const backoff=await run('status');assert.equal(backoff.guard,true);assert.equal(backoff.monitor,false);
+  fs.writeFileSync(at('.prism-auto.node-exit'),'2026-12-29T04:16:02Z NODE_EXIT_7');assert.equal((await run('status')).events.length,2);
+});
+test('installer: diagnostics never echo arbitrary files, implausible codes or linked records',async t=>{
+  const {run,at}=setup(t);await run('install');const slot=at('.prism-auto.recovery');
+  for(const v of ['hello','2026-12-29T00:00:00Z RETRY_4_7','2026-12-29T00:00:00Z LIMIT_1\nextra','2026-12-29T00:00:00Z LIMIT_1 extra','x'.repeat(8192)]){
+    fs.writeFileSync(slot,v);assert.deepEqual((await run('status')).events,[]);
+  }
+  fs.writeFileSync(slot,'2026-12-29T00:00:00Z LIMIT_1');fs.linkSync(slot,at('alias'));assert.deepEqual((await run('status')).events,[]);
+});
 test('installer: fallback when MSIX resources move, no bundled icon or proxy override',t=>{
   const {at}=setup(t);assert.equal(icon(at('missing')),null);
   const service=fs.readFileSync(new URL('../src/daemon/service.cjs',import.meta.url),'utf8');

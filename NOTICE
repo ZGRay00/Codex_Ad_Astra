@@ -1,4 +1,6 @@
-Codex Prism · 孤星 / Astra R10.2 (10.2.0) — MODIFIED 2026-12-28
+Codex Prism · 孤星 / Astra v1.0.0 — MODIFIED 2026-12-29
+Release: Add a session-scoped recovery guard and bounded retries for the Windows monitor.
+Add a scoped request excerpt and turn status to the task card when no plan or goal exists.
 Independent, unofficial Windows adaptation. GNU GPL v3 only (GPL-3.0-only).
 This is NOT a release by, or endorsed by, the upstream authors, OpenAI,
 Google or the owners of any referenced brands or games. No warranty; see LICENSE.
@@ -30,6 +32,12 @@ Downstream changes relative to the code base above (including earlier Astra work
     code: optional per-user login monitor, managed shortcuts, local launcher
     build and reversible startup changes. Only a new installation without a
     config file seeds Astra with system colors. No client icon is bundled.
+  - R11-R13: managed link repair, native-start recovery, health checks,
+    per-turn monitoring, project organization, local draft recovery, input
+    focus protection, code and diff reading tools and image markup.
+  - R14-R15: six visual phases, a Codex-specific Studio, scheduling,
+    typography, sky controls, optional prologue, runtime module selection,
+    preference transfer, diagnostics and verified offline upgrades.
   - Windows helpers, compatibility guard, offline maintenance, fixtures,
     regression tests, documentation, preview images and Git hygiene rules.
     Preview images depict simulated data, not a live desktop or official assets.

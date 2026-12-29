@@ -1,4 +1,4 @@
-/* Modified 2026-12-28 for Astra R10.1 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
+/* Modified 2026-12-29 for Astra R15 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
 'use strict';
 
 // Codex Prism CDP Attachment, RPC Binding & Self-Healing Daemon Service (L3 module).
@@ -37,6 +37,18 @@ function detachOwned(session) {
     (globalThis.__codexPrism || document.getElementById('codex-prism-style')) ? ${buildTeardownExpression()} : true)`);
 }
 
+// A cache belongs to one collection policy. Never let a disabled collector
+// see a newly appended row, or reuse a task-free checkpoint after re-enabling.
+function readers(dir, assets) {
+  const names=assets.graph.runtime;
+  const flags={mission:names.includes('astra-dock.js'),capsule:names.includes('astra-capsule.js'),usage:assets.graph.usage};
+  const projectOverview=createProjectOverview(dir, flags);
+  return {projectOverview,readWindow:createWindowReader(dir,projectOverview.cache, flags)};
+}
+function makeBoard(assets){
+  return assets.graph.flags.fleet && assets.graph.runtime.includes('astra-dock.js')
+    ? require('./window-board.cjs').createBoard() : null;
+}
 async function injectOnce(options = {}) {
   const release = ownership.acquire(options.configPath || DEFAULT_CONFIG_PATH);
   try { return await oneShot(options); } finally { release(); }
@@ -58,9 +70,8 @@ async function oneShot(options) {
 
   const cfg = readConfig(options.configPath);
   const assets = loadRuntimeAssets(cfg);
-  const projectOverview = createProjectOverview(options.sessionsDir);
+  const {projectOverview,readWindow}=readers(options.sessionsDir,assets);
   const hostPackage = await versions(options).refresh();
-  const readWindow = createWindowReader(options.sessionsDir, projectOverview.cache);
   const attached = [];
   for (const page of pages) {
     let session, writing = false;
@@ -71,8 +82,10 @@ async function oneShot(options) {
         if (!validInspection(view)) break;
         const {id} = view;
         await projectOverview.refresh().catch(() => {});
-        const tel = { ...await readWindow(id, assets.astra && cfg.astraMission !== 'off'), threadId: id, hostPackage, projects: projectOverview.getSnapshot(), ...(assets.astra ? {usageHistory:projectOverview.getHistory?.() ?? null} : {}) };
+        const tel = { ...await readWindow(id, assets.astra && cfg.astraMission !== 'off'), threadId: id, hostPackage, projects: projectOverview.getSnapshot(), ...(assets.graph.usage ? {usageHistory:projectOverview.getHistory?.() ?? null} : {}) };
         if (!assets.astra || cfg.astraMission === 'off') { delete tel.mission; delete tel.turnState; }
+        if (!assets.graph.usage) delete tel.usage;
+        if (!assets.astra || cfg.astraCapsule==='off') delete tel.capsule;
         writing = true;
         const state = await session.evaluate(checked(guardThread(id, buildFullMountExpression(assets, cfg, tel), assets.astra),assets.astra));
         writing = state != null && !(state.mounted && state.styleMounted);
@@ -101,13 +114,15 @@ async function removeOnce(options = {}) {
   const bridge = await discoverActiveBridge(options);
   if (!bridge) return { ok: false, reason: 'NO_BRIDGE' };
   const pages = bridge.pages.length ? bridge.pages : await listCodexPages(bridge.port);
-  const expr = buildTeardownExpression();
+  if(!pages.length)return {ok:false,reason:'NO_ELIGIBLE_PAGE'};
   let removed = 0;
   for (const page of pages) {
     const session = await CdpSession.connect(page.webSocketDebuggerUrl);
     try {
       await session.send('Runtime.removeBinding', { name: RPC_BINDING_NAME }).catch(() => {});
-      if (await session.evaluate(expr)) removed++;
+      // A partial install may only have left the binding or helper globals.
+      const safe=`((${contract})(true) !== 'OUTSIDE_HOST' && ${buildTeardownExpression()})`;
+      if (await session.evaluate(safe)) removed++;
     } finally {
       session.close();
     }
@@ -255,7 +270,7 @@ async function launchCodexWithBridge(options = {}) {
         bridge,
       };
     }
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, options.resident && Date.now() - (deadline - waitMs) < 6500 ? 180 : 500));
   }
   return {
     ok: false,
@@ -276,9 +291,25 @@ function startDaemon(options = {}) {
   let lastConfig = readConfig(configPath);
   let lastAssets = loadRuntimeAssets(lastConfig);
   let lastConfigHash = sha256(JSON.stringify(lastConfig));
-  const board = require('./window-board.cjs').createBoard();
-  const projectOverview = createProjectOverview(options.sessionsDir);
-  const readWindow = createWindowReader(options.sessionsDir, projectOverview.cache);
+  let board=makeBoard(lastAssets);
+  let {projectOverview,readWindow}=readers(options.sessionsDir,lastAssets);
+  function selectAssets(next) {
+    const policy=a=>[a.astra,a.graph.usage,...a.graph.runtime.filter(n=>n==='astra-dock.js'||n==='astra-capsule.js')].join(':');
+    if (policy(next)!==policy(lastAssets)) {
+      ({projectOverview,readWindow}=readers(options.sessionsDir,next));
+      projectRef=projectHash=undefined;
+    }
+    const needBoard=next.graph.flags.fleet && next.graph.runtime.includes('astra-dock.js');
+    if(needBoard!==Boolean(board)) {
+      // A new board starts its serial at zero. Retaining old entry numbers
+      // would give the next window the same number as an existing one.
+      for(const entry of sessions.values()) {
+        entry.board=null;entry.boardHash='';delete entry.number;
+      }
+      board=makeBoard(next);
+    }
+    lastAssets=next;
+  }
 
   const releaseLock = ownership.acquire(configPath);
   let version = versions(options);
@@ -288,7 +319,7 @@ function startDaemon(options = {}) {
   function forget(entry) {
     entry.enabled = false;
     entry.readController?.abort();
-    board.clear(entry);
+    board?.clear(entry);
     entry.boardHash = entry.projectHash = entry.telHash = entry.configHash = '';
   }
   async function suspend(entry, owned) {
@@ -309,15 +340,16 @@ function startDaemon(options = {}) {
   }
   let projectRef, projectHash, cachedBridge;
   async function broadcastConfig(nextCfg) {
-    const remount = lastConfig.workspaceSkin !== nextCfg.workspaceSkin;
+    const nextAssets=loadRuntimeAssets(nextCfg);
+    const remount=lastAssets.hash!==nextAssets.hash;
     const refreshMission = nextCfg.workspaceSkin === 'astra' && lastConfig.astraMission !== nextCfg.astraMission;
-    lastAssets = loadRuntimeAssets(nextCfg);
+    selectAssets(nextAssets);
     lastConfig = nextCfg;
     lastConfigHash = sha256(JSON.stringify(nextCfg));
     if (remount || refreshMission) {
       // Off clears the panel immediately. A quick off/on between two polls
       // must still deliver the same plan again, even when its hash is stable.
-      for (const entry of sessions.values()) { board.clear(entry); entry.boardHash = ''; entry.telHash = ''; entry.projectHash = ''; }
+      for (const entry of sessions.values()) { board?.clear(entry); entry.boardHash = ''; entry.telHash = ''; entry.projectHash = ''; }
       await Promise.allSettled([...sessions.values()].map(syncEntry));
       return;
     }
@@ -347,7 +379,7 @@ function startDaemon(options = {}) {
       session.close();
       throw error;
     }
-    if (!running || session.closed) return session.close();
+    if (!running || idle || session.closed) return session.close();
     session.on('Runtime.bindingCalled', (params) => {
       if (!running || !entry.enabled || session.closed || !params || params.name !== RPC_BINDING_NAME) return;
       const raw = params.payload;
@@ -359,7 +391,7 @@ function startDaemon(options = {}) {
         return;
       }
       if (msg?.action === 'threadChanged') {
-        board.clear(entry); entry.boardHash = '';
+        board?.clear(entry); entry.boardHash = '';
         entry.readController?.abort();
         entry.telHash = '';
         syncEntry(entry).catch(() => session.close());
@@ -392,7 +424,7 @@ function startDaemon(options = {}) {
         entry.changed = false;
         const synced = await syncOnce(entry);
         if (synced && !entry.changed) return;
-        board.clear(entry);
+        board?.clear(entry);
         entry.telHash = '';
       }
       // Two rapid navigations: discard any old notification and retry next poll.
@@ -428,12 +460,25 @@ function startDaemon(options = {}) {
       return true;
     }
     entry.waitSince = null;
-    const { id, healthy } = view;
+    const { id } = view;
+    let healthy=view.healthy;
     if (!entry.bound) {
       await session.send('Runtime.addBinding', { name: RPC_BINDING_NAME });
       entry.bound = true;
     }
     if (!running || session.closed || entry.changed) return false;
+    // Resident cold path: paint the verified shell before any archive walk,
+    // SQLite or compressed thread read. No shadow UI on unsupported pages.
+    if (!healthy && assets.astra && options.resident) {
+      if (!entry.breaker.mount(assets.hash)) { await suspend(entry,view.owned); return true; }
+      const first=buildFullMountExpression(assets,lastConfig,{threadId:id},true);
+      const initial=await session.evaluate(checked(guardThread(id,first,true),true));
+      if(initial==null)return false;
+      if(!initial.mounted||!initial.styleMounted)throw Error('Initial mount not confirmed');
+      if(!running||session.closed||entry.changed||assets!==lastAssets)return false;
+      entry.boardHash=entry.telHash=entry.projectHash=entry.configHash='';
+      healthy=true;
+    }
     void version.refresh();
     projectOverview.refresh().catch(() => log('Project overview unavailable'));
     const hostPackage = version.get();
@@ -445,8 +490,10 @@ function startDaemon(options = {}) {
     if (!running || session.closed || controller.signal.aborted) return false;
     if (!running || entry.changed || assets !== lastAssets) return false;
     const track = assets.astra && lastConfig.astraMission !== 'off';
-    if (!track) { tel.mission = null; tel.turnState = null; board.clear(entry); entry.boardHash = ''; }
+    if (!track) { tel.mission = null; tel.turnState = null; board?.clear(entry); entry.boardHash = ''; }
 
+    if(!assets.graph.usage)delete tel.usage;
+    if(!assets.astra || lastConfig.astraCapsule==='off')tel.capsule=null;
     const usageHistory = projectOverview.getHistory?.() ?? null;
     const projects = projectOverview.getSnapshot();
     if (projects !== projectRef) {
@@ -461,7 +508,7 @@ function startDaemon(options = {}) {
     if (!healthy) entry.boardHash = '';
     if (!healthy || entry.projectHash !== hash) {
       update.projects = projects;
-      if (assets.astra) update.usageHistory = usageHistory;
+      if (assets.graph.usage) update.usageHistory = usageHistory;
     }
     if (healthy && entry.configHash !== cfgHash) {
       if (!await session.evaluate(checked(buildConfigDeltaExpression(lastConfig),assets.astra))) return false;
@@ -480,7 +527,7 @@ function startDaemon(options = {}) {
     if (entry.changed || !running || session.closed || assets !== lastAssets || cfgHash !== lastConfigHash) return false;
     entry.enabled = true;
     entry.breaker.success();
-    if (track) board.observe(entry,tel);
+    if (track && assets.graph.flags.fleet) board.observe(entry,tel);
     entry.configHash = cfgHash;
     entry.telHash = telHash;
     entry.projectHash = hash;
@@ -504,19 +551,27 @@ function startDaemon(options = {}) {
 
   let initialBootstrapDone = false;
 
+  // Login waits for a presence signal. A click or a new host can preempt an
+  // idle timer, but never start a concurrent tick or clear a target breaker.
+  let polling=false,wake=false,idle=!!options.resident,boostUntil=0;
   async function tick() {
-    if (!running) return;
+    if(!running||polling)return;
+    polling=true;
+    try{await poll();}finally{polling=false;schedule();}
+  }
+  async function poll() {
+    if (idle) return;
     try {
       const config = readConfig(configPath);
-      lastAssets = loadRuntimeAssets(config);
+      selectAssets(loadRuntimeAssets(config));
       lastConfig = config;
       lastConfigHash = sha256(JSON.stringify(lastConfig));
       const hint = portHint();
       if (hint && hint !== lastHint) reconnect.success();
       lastHint = hint;
-      if (!reconnect.ready()) return schedule();
+      if (!reconnect.ready()) return;
       let bridge = await findBridge(hint);
-      if (!running) return;
+      if (!running || idle) return;
       if (!initialBootstrapDone) {
         initialBootstrapDone = true;
         if (!bridge && options.autoLaunch !== false) {
@@ -576,7 +631,7 @@ function startDaemon(options = {}) {
         if (running && options.onHealthyBridge && [...sessions.values()].some(ent => ent.enabled && !ent.session.closed)) {
           options.onHealthyBridge(browserKey, version.get().installed);
         }
-        if (running && lastAssets.astra && lastConfig.astraMission !== 'off') {
+        if (running && board && lastAssets.graph.flags.fleet && lastConfig.astraMission !== 'off') {
           await Promise.allSettled([...sessions.values()].map(async ent => {
             if (!ent.enabled || ent.session.closed || !ent.board) return;
             const rows = board.snapshot(sessions.values(),ent);
@@ -589,12 +644,13 @@ function startDaemon(options = {}) {
     } catch {
       log('Bridge or config unavailable; retry in ms:',reconnect.fail());
     }
-    schedule();
   }
   function schedule() {
     if (running) {
       const interval = Math.max(800, Number(lastConfig.pollIntervalMs) || 2000);
-      timer = setTimeout(tick, interval);
+      const quick=Date.now()<boostUntil && ![...sessions.values()].some(e=>e.enabled);
+      timer = setTimeout(tick, wake?0:idle?60000:quick?180:interval);
+      wake=false;
     }
   }
 
@@ -608,7 +664,21 @@ function startDaemon(options = {}) {
     sessions.clear();
     releaseLock();
   }
-  return { stop, bridgeAppeared() { if (running) reconnect.success(); } };
+  return { stop,
+    idle() {
+      if(!options.resident)return;
+      idle=true;boostUntil=0;
+      for(const entry of sessions.values())disconnected(entry);
+      cachedBridge=null;
+    },
+    bridgeAppeared() {
+      if(!running)return;
+      reconnect.success();
+      if(!options.resident)return;
+      idle=false;boostUntil=Date.now()+6500;
+      if(polling){wake=true;return;}
+      clearTimeout(timer);timer=setTimeout(tick,0);
+    } };
 }
 
 module.exports = {

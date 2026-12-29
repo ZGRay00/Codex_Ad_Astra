@@ -11,11 +11,28 @@ module.exports=async({expr,call,resize,delta,config,frames,shot,folder,threadId,
  };
  await resize(986,780);await config({language:'zh-CN',themeOverride:'light',astraMission:'on'});
  await expr(`window.fixtureRow=(id)=>{const row=document.querySelector('#row');row.setAttribute('data-app-action-sidebar-thread-id','local:'+id)};window.deck=s=>sh('.deck-body '+s);window.deckButton=i=>sh('.deck-body').querySelectorAll('button')[i];window.initialDraft=document.querySelector('.ProseMirror').textContent;true`);
- await short();await frames();await measure('open');
+ await expr(`window.deckBlock=e=>{if(e.altKey&&e.code==='KeyJ')e.stopPropagation()};document.addEventListener('keydown',deckBlock,true);document.querySelector('.ProseMirror').focus();true`);
+ const editorKey=async (repeat=false)=>{await call('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyJ',key:'j',windowsVirtualKeyCode:74,modifiers:1,text:'j',autoRepeat:repeat});await frames()};
+ await editorKey();assert(await expr(`sh('.ax-deck').matches(':popover-open')&&document.querySelector('.ProseMirror').textContent===initialDraft`),'Alt+J from focused composer before host consumes key');
+ await editorKey(true);assert(await expr(`sh('.ax-deck').matches(':popover-open')`),'held chord stays open');
+ await call('Input.dispatchKeyEvent',{type:'keyUp',code:'KeyJ',key:'j',windowsVirtualKeyCode:74,modifiers:1});
+ assert(await expr(`(()=>{const key=patch=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'j',altKey:true,code:'KeyJ',cancelable:true,bubbles:true,...patch}));return key({altKey:false})&&key({isComposing:true})&&key({ctrlKey:true})&&key({shiftKey:true})&&key({metaKey:true})&&!key({key:'Unidentified'})&&!sh('.ax-deck').matches(':popover-open')})()`),'only exact Alt+J; code fallback');
+ await expr(`document.removeEventListener('keydown',deckBlock,true);delete window.deckBlock;sh('.deck-trigger').click();true`);await frames();await measure('open');console.log('PASS focused Alt+J, autorepeat, IME, modifiers, KeyJ fallback and mouse entry');
  await expr(`deck('input').value='<img> 轨道采样';deck('input:nth-child(2)').value='轨道工程';deck('input:nth-child(3)').value='卫星，时间';deck('.primary').click()`);
  assert(await expr(`!deck('img')&&deck('.deck-link').textContent.includes('<img>')&&deck('h3').textContent.includes('轨道工程')`));
  await shot('deck-library');
  await expr(`deck('.deck-row input').value='无关';deck('.deck-row input').dispatchEvent(new Event('input'))`);assert(!await expr(`!!deck('.deck-link')`));
+ await tab('org');await measure('find');assert(await expr(`deck('.org-list').innerText.includes('校准轨道')`));
+ await expr(`deck('input').value='zzzz';deck('input').dispatchEvent(new Event('input'))`);assert(!await expr(`!!deck('.org-list button')`));
+ await delta({projects:['atlas','probe','polar'].map((label,i)=>({id:String(i+1).repeat(16),label,days:{}}))});
+ await expr(`deck('[data-org=projects]').click();deck('.org-project button:nth-of-type(2)').click()`);
+ assert(await expr(`deck('.org-project strong').textContent.includes('probe')`));
+ await expr(`deck('.org-project input').value='航天';deck('.org-project button:last-child').click()`);await frames();await measure('org');await shot('projects');
+ assert(await expr(`deck('h3').textContent.includes('航天')&&!localStorage.getItem('codex-prism:astra:v1:sections').includes('probe')`));
+ await expr(`localStorage.setItem('codex-prism:astra:v1:sections','[]');deck('.org-project button:last-child').click()`);assert(await expr(`sh('.deck-note').textContent.includes('另一窗口')`));
+ await tab('tools');await measure('tools');assert(await expr(`deck('[data-choice=astraDrafts] [data-value=off]').getAttribute('aria-pressed')==='true'`));
+ await expr(`deck('[data-choice=astraFocus] [data-value=off]').click()`);assert.equal(await expr(`rpc.at(-1).patch.astraFocus`),'off');await config({astraFocus:'on'});await shot('tools');
+ await delta({projects:[]});
  await tab('index');assert.equal(await expr(`sh('.deck-body').querySelectorAll('.deck-link').length`),2);
  await expr(`window.jumped=false;document.querySelector('[data-conversation-role=user]').scrollIntoView=()=>window.jumped=true;deck('.deck-link').click()`);assert(await expr(`window.jumped&&!sh('.ax-deck').matches(':popover-open')`));
  await short();await tab('prompt');
@@ -32,7 +49,7 @@ module.exports=async({expr,call,resize,delta,config,frames,shot,folder,threadId,
  await config({astraMission:'off'});assert(await expr(`!sh('.deck-toast').matches(':popover-open')&&!deck('.deck-windows').textContent.includes('W02')&&deck('.deck-windows').textContent.includes('已关闭')`));
  await config({astraMission:'on',astraAlerts:'off'});await delta({windowBoard:board.map(row=>({...row,signal:'disabled:'+row.number}))});
  assert(await expr(`!sh('.deck-toast').matches(':popover-open')&&deck('[data-value=off]').getAttribute('aria-pressed')==='true'`));
- await config({astraAlerts:'app'});await tab('style');await expr(`deckButton(1).click();deckButton(5).click()`);await frames();assert(await expr(`__codexPrism.getConfig().astraPalette==='tide'&&__codexPrism.getConfig().astraGlass==='clear'`));
+ await config({astraAlerts:'app'});await tab('style');await expr(`deck('[data-value=tide]').click();deck('[data-value=clear]').click()`);await frames();assert(await expr(`__codexPrism.getConfig().astraPalette==='tide'&&__codexPrism.getConfig().astraGlass==='clear'`));
  assert(await expr(`deck('.deck-compat').innerText.includes('未识别')`));
  await delta({hostPackage:{installed:'26.1218.6710.0',comparison:'baseline'}});
  assert(await expr(`deck('.deck-compat').innerText.includes('基线一致')`));
@@ -47,12 +64,12 @@ module.exports=async({expr,call,resize,delta,config,frames,shot,folder,threadId,
  await config({astraPalette:'original',astraGlass:'solid'});
  for(const language of ['zh-CN','en']){
    await config({language});if(!await expr(`sh('.ax-deck').matches(':popover-open')`))await short();
-   for(const [w,h] of [[986,780],[340,520]]){await resize(w,h);for(const key of ['book','index','prompt','usage','fleet','style']){await tab(key);await measure(key+'-'+w+'-'+language);if(w===340&&key==='usage')await shot('deck-narrow-'+language);}}
+   for(const [w,h] of [[986,780],[340,520]]){await resize(w,h);for(const key of ['book','index','prompt','usage','fleet','org','tools','style']){await tab(key);await measure(key+'-'+w+'-'+language);if(w===340&&key==='usage')await shot('deck-narrow-'+language);}}
  }
  await resize(986,780);await tab('book');await expr(`fixtureRow('0193c332-a245-7000-8000-000000000002')`);await frames();assert(!await expr(`sh('.ax-deck').matches(':popover-open')`));
  await short();await expr(`deck('.deck-link').click()`);assert(await expr(`sh('.deck-note').textContent.includes('sidebar')`));
  await expr(`fixtureRow('${threadId}')`);await frames();await delta({mission});await config({language:'zh-CN',themeOverride:'light'});
- await expr(`__codexPrism.openStudio();sh('.d-head .act-btn').click()`);assert(await expr(`sh('.ax-deck').matches(':popover-open')&&sh('[data-page=style]').getAttribute('aria-pressed')==='true'`));
+ await expr(`__codexPrism.openStudio();sh('.d-head [data-open-deck]').click()`);assert(await expr(`sh('.ax-deck').matches(':popover-open')&&sh('[data-page=style]').getAttribute('aria-pressed')==='true'`));
  await expr(`sh('.deck-close').click()`);
  fs.writeFileSync(path.join(folder,'deck.json'),JSON.stringify(metrics,null,2));console.log('deck:',metrics.length,'checks + storage, navigation, stale route, templates, alerts, appearance, usage');
 };

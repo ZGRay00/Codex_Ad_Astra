@@ -1,0 +1,19 @@
+html[data-cx-prism-astra] {
+  & [data-cx-prism-flow-ui] {
+    &.ax-flow-image { display: block; margin: 5px 0 8px; color: var(--ax-accentStrong); }
+    &.ax-flow-preview[open] {
+      color-scheme: var(--ax-scheme); color: var(--ax-ink); background: var(--ax-pop);
+      display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: 10px;
+      width: min(94vw, 1200px); height: min(90vh, 980px); padding: 14px; margin: auto;
+      border-radius: 15px; border: 1px solid var(--ax-sideBorder); box-shadow: var(--ax-press);
+      &::backdrop { background: #070b12a8; }
+      & .ax-flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      & strong { font-size: 15px; margin-right: auto; }
+      & .ax-flow-ink::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--flow-ink); margin-right: 6px; }
+      & .ax-flow-save:not(:disabled) { background: var(--ax-rowActiveBg); color: var(--ax-rowActiveInk); }
+      & .ax-flow-stage { display: flex; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 9px; background: var(--ax-bg2); }
+      & .ax-flow-canvas { flex: none; margin: auto; height: auto; max-width: none; max-height: none; cursor: crosshair; touch-action: none; }
+      & .ax-flow-status { color: var(--ax-ink2); overflow-wrap: anywhere; }
+    }
+  }
+}

@@ -1,6 +1,6 @@
-# Codex Prism · 孤星 / Astra R10.2 — 来源、许可与致谢
+# Codex Prism · 孤星 / Astra v1.0.0 — 来源、许可与致谢
 
-**2026-12-28 修改版，非官方。** [本版源码](https://github.com/ZGRay00/Codex_Ad_Astra)在 Codex Prism 上增加孤星主题、动态星空与工作台，调整窗口识别、任务和用量统计，并加入兼容性检查、离线维护工具及可选的当前用户按需启动。感谢下列项目及贡献者。这里区分了随源码发布的内容、移植关系、设计参考和外部工具；被列名不代表参与本版开发或为其背书。
+**2026-12-29 修改版，非官方。** [本版源码](https://github.com/ZGRay00/Codex_Ad_Astra)在 Codex Prism 上增加孤星主题、动态星空与工作台，调整窗口识别、任务和用量统计，并加入兼容性检查、离线维护工具及可选的当前用户按需启动。感谢下列项目及贡献者。这里区分了随源码发布的内容、移植关系、设计参考和外部工具；被列名不代表参与本版开发或为其背书。
 
 程序整体按 **GPL-3.0-only** 发布，允许按许可条款修改和再分发，在适用法律允许的范围内不提供担保。请一并阅读并保留 [GPLv3 全文](./LICENSE)、[修改与归属声明](./NOTICE)、[上游第三方声明及 MIT 许可正文](./THIRD_PARTY_NOTICES.md)、[Ad Astra 的 MIT 许可](./Ad-Astra-MIT.txt) 和下列各字体的 OFL。此页不替代许可原文。
 
@@ -13,7 +13,7 @@
 
 **[Apollyonin / Ad Astra // LONE TRAIL](https://github.com/Apollyonin/astra-theme-antigravity/tree/f20024beb739c19f77b6446abb9cecf53a574db6)** · [`f20024beb739c19f77b6446abb9cecf53a574db6`](https://github.com/Apollyonin/astra-theme-antigravity/commit/f20024beb739c19f77b6446abb9cecf53a574db6) · `Copyright (c) 2026 Apollyonin` · [MIT 原文](https://github.com/Apollyonin/astra-theme-antigravity/blob/f20024beb739c19f77b6446abb9cecf53a574db6/LICENSE)。
 
-- [孤星样式](./src/runtime/astra-skin.css)改编了 [Lunar / Starfield 调色板](https://github.com/Apollyonin/astra-theme-antigravity/blob/f20024beb739c19f77b6446abb9cecf53a574db6/packages/design-tokens/src/palettes.ts)和航天制图元素。轨道与仪表在此适配到 Codex 的页面结构，见[轨道图层](./src/runtime/astra-skin.js)和[动态星空](./src/runtime/astra-sky.js)。没有随包提供 Antigravity、Ad Astra Studio、ASAR 补丁、上游预览截图或启动字标。
+- [孤星样式](./src/runtime/astra-skin.css)改编了 [Lunar / Starfield 调色板](https://github.com/Apollyonin/astra-theme-antigravity/blob/f20024beb739c19f77b6446abb9cecf53a574db6/packages/design-tokens/src/palettes.ts)和航天制图元素。轨道与仪表在此适配到 Codex 的页面结构，见[轨道图层](./src/runtime/astra-skin.js)和[动态星空](./src/runtime/astra-sky.js)。本版[控制中心](./src/runtime/astra-studio.js)与[相位样式](./src/runtime/astra-studio.css)参考上述主题的六相位命名、视觉和 Studio 思路，在 Codex 窗口内实现本地预览与日程；没有随包提供 Antigravity、上游 Studio 应用、ASAR 补丁、上游预览截图或启动字标。
 - [主题原说明](https://github.com/Apollyonin/astra-theme-antigravity/blob/f20024beb739c19f77b6446abb9cecf53a574db6/README.md)将《明日方舟：孤星》列为灵感来源。其特别致谢还包括 Obsidian Prism、[AGY Capsule](https://github.com/Lumidarin/agy-capsule) 和 [Antigrative Dashboard](https://github.com/ATtacK030130/antigrative-dashboard)。这些生态协作关系不等于本版打包了相应插件，也不意味着主题的 MIT 许可涵盖游戏或品牌权利。
 - 随附的 [Ad-Astra-MIT.txt](./Ad-Astra-MIT.txt) 与上述提交的许可文件相同，SHA-256：`3a098b70eaf9f903867110ffecf478d995f22485d53528a65d1fc74f3abc24f9`。
 
@@ -54,7 +54,8 @@
 
 ## 外部环境与模拟测试
 
-- **运行与维护**：Codex Desktop 是适配对象（见 [Codex 项目的桌面版入口说明](https://github.com/openai/codex/blob/main/README.md)）；[Node.js](https://nodejs.org/) 运行桥接与统计代码，使用 [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/) 通信。[Python](https://www.python.org/) 用于[离线维护](./prism_maintenance.py)，[Windows Forms](https://learn.microsoft.com/dotnet/desktop/winforms/) 用于可选的[托盘启动器源码](./PrismDesktop.cs)。R10.2 的[按需启动安装器](./bin/auto.cjs)使用 Windows PowerShell 和 .NET Framework 4.x 的 `csc.exe` 在本机编译[无托盘监视器](./PrismResident.cs)，与 [Node.js 监听服务](./bin/resident.cjs)配合；图标来自本机客户端，不可用时使用默认图标。源码包不分发客户端图标、预编译启动器、宿主或上述工具。
+- **R11–R13 参考**：按需启动参考了 Obsidian Prism 的监视与恢复思路；回合面板参考 Antigravity 生态的 AGY Capsule 交互，针对 Codex 本地记录独立实现，不附带这些插件。首 Token 使用 [Codex 完成事件的可选字段](https://github.com/openai/codex/pull/17696)，不假定 [app-server v2 Turn](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/Turn.ts) 有同名字段。
+- **运行与维护**：Codex Desktop 是适配对象（见 [Codex 项目的桌面版入口说明](https://github.com/openai/codex/blob/main/README.md)）；[Node.js](https://nodejs.org/) 运行桥接与统计代码，使用 [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/) 通信。[Python](https://www.python.org/) 用于[离线维护](./prism_maintenance.py)，[Windows Forms](https://learn.microsoft.com/dotnet/desktop/winforms/) 用于可选的[托盘启动器源码](./PrismDesktop.cs)。本版的[按需启动安装器](./bin/auto.cjs)使用 Windows PowerShell 和 .NET Framework 4.x 的 `csc.exe` 在本机编译[无托盘监视器](./PrismResident.cs)，与 [Node.js 监听服务](./bin/resident.cjs)配合；图标来自本机客户端，不可用时使用默认图标。源码包不分发客户端图标、预编译启动器、宿主或上述工具。
 - **测试**：[浏览器用例](./test/astra-browser.cjs)用外部 Chrome 和[合成页面](./test/astra-shell.html)渲染；[引擎用例](./test/astra-native.cjs)调用另备的 [Codex CLI](https://github.com/openai/codex)，使用临时目录和本地模拟响应。模拟界面、示例任务和用量不是官方客户端资源、线上服务验证或官方兼容性认证。
 
 **名称与商标**：OpenAI、Codex、ChatGPT、GPT、Google、Antigravity、Gemini、Claude、Clawd、DeepSeek、《明日方舟》及其相关名称、标识和形象的权利归各自权利人。提及它们只为说明兼容性、历史来源或主题灵感。本版与上述厂商、游戏方和上游项目均无官方隶属或背书关系；开源许可不等于商标、角色或品牌授权。

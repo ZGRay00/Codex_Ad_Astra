@@ -11,7 +11,7 @@ let serial=0,buffer='',sessionId,waits=new Map();const errors=[];
 chrome.stdio[4].setEncoding('utf8').on('data',s=>{const chunks=(buffer+s).split('\0');buffer=chunks.pop();for(const c of chunks){const msg=JSON.parse(c);if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails.exception?.description||msg.params.exceptionDetails.text);if(waits.has(msg.id)){let [ok,bad]=waits.get(msg.id);waits.delete(msg.id);msg.error?bad(Error(msg.error.message)):ok(msg.result)}}});
 function call(method,params={},sid=sessionId){return new Promise((resolve,reject)=>{const id=++serial;waits.set(id,[resolve,reject]);chrome.stdio[3].write(JSON.stringify({method,params,sessionId:sid,id})+'\0')})}
 const expr=async expression=>{const res=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(res.exceptionDetails)throw Error(res.exceptionDetails.exception?.description||res.exceptionDetails.text);return res.result.value};
-const watchdog=setTimeout(()=>{chrome.kill();process.exitCode=1;console.error('render timeout')},45000);chrome.on('exit',(code)=>{clearTimeout(watchdog);if(code!==0)process.exitCode=1});
+const watchdog=setTimeout(()=>{chrome.kill();process.exitCode=1;console.error('render timeout')},120000);chrome.on('exit',(code)=>{clearTimeout(watchdog);if(code!==0)process.exitCode=1});
 const frames=()=>expr('document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))))');
 const resize=async (width,height)=>{await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await frames()};
 async function shot(name){const {data}=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(folder,name+'.png'),Buffer.from(data,'base64'))}
@@ -38,13 +38,26 @@ const report=[];
  const record={type:'response_item',payload:{type:'function_call',name:'update_plan',call_id:'test',arguments:JSON.stringify({plan:mission.plan.map(p=>({...p,status:p.status==='inProgress'?'in_progress':p.status}))})}};
  const ack={type:'response_item',payload:{type:'function_call_output',call_id:'test',output:'Plan updated'}};
  append({type:'session_meta',payload:{id:threadId}},start('fixture-turn'),record,ack);
- const debug=await mount(cfg,{...await read(threadId),threadId});assert(!JSON.stringify(debug).includes('采样'));await frames();
+ const debug=await mount(cfg,{...await read(threadId),threadId});assert(debug.mounted);assert.equal(await expr('__codexPrism.getDebugState().version'),'1.0.0');assert.equal(await expr('__codexPrism.version'),'1.0.0');assert(!JSON.stringify(debug).includes('采样'));await frames();
  assert.equal((await expr(state)).steps,'2/4');assert.equal(await expr(`document.querySelector('.ax-objective').hidden`),true);
  append(start('turn-1'));await delta(await read(threadId));assert.equal((await expr(state)).open,null);
  append(record);assert.equal((await read(threadId)).mission,null);
  append(ack,{method:'thread/goal/updated',params:{threadId,turnId:'turn-1',goal:{threadId,...mission.goal}}});
  const parsed=await read(threadId);assert.deepEqual(parsed.mission,mission);await delta({...tel,mission:parsed.mission});assert(await expr(`document.querySelector('.ax-objective').innerText.includes('UTC')`));
  assert(await expr(`!window.__cxDualMascotRig&&!window.__cxRippleHost&&!window.__cxRippleCore&&!!window.__cxSmoothCaret&&!!window.__cxVialCore&&!window.__CODEX_PRISM_INIT_TELEMETRY__`));
+ // Exercise graph changes via the full mount used by the daemon. Sky and deck
+  // also test local pre-broadcast deltas, separately from the graph tests.
+  const switchConfig=async patch=>{
+    const before=await expr('__codexPrism.getConfig()'), next={...before,...patch};
+    if(b.loadRuntimeAssets(before).hash===b.loadRuntimeAssets(next).hash)return config(patch);
+    const current=await expr('window.__codexPrismSelectedThread()');
+    assert((await mount(next,{...tel,threadId:current,mission:null})).mounted);await frames();
+  };
+  const helpers={expr,call,resize,delta,config:switchConfig,frames,shot,folder,threadId,mission,mount,cfg,tel};
+ console.log('studio:',await require('./astra-studio.cjs')(helpers));
+ await require('./astra-modules.cjs')(helpers).then(r=>console.log('modules:',r));
+ console.log('flow:',await require('./astra-flow.cjs')(helpers));await delta({...tel,turnState:null,capsule:null});
+ console.log('capsule:',await require('./astra-capsule.cjs')(helpers));await delta({...tel,turnState:null,capsule:null});
  await require('./astra-sky.cjs')({expr,call,config,frames,shot,folder});
  await require('./astra-deck.cjs')({expr,call,config,frames,shot,folder,resize,delta,threadId,mission});
  await delta(tel); // workbench tests deliberately navigated away; replay the current snapshot.
@@ -70,6 +83,34 @@ const report=[];
    }
   }
  }
+ // A real task_started/user_message pair, without a goal database or a plan.
+ await config({language:'zh-CN',themeOverride:'light'});await resize(986,780);
+ const began=Date.now()-83000;
+ append({method:'thread/goal/cleared',params:{threadId,turnId:'turn-1'}},
+   {type:'event_msg',payload:{type:'task_complete',turn_id:'turn-1'}},
+   {...start('ordinary'),timestamp:new Date(began).toISOString()},
+   {type:'event_msg',timestamp:new Date(began+500).toISOString(),payload:{type:'user_message',message:'检查卫星跨日回放，修复零点时轨迹跳变的问题，并验证不同窗口宽度下的显示。'}});
+ const noPlan=await read(threadId,true),live=noPlan.turnState;
+ assert.equal(noPlan.mission,null);assert(live.request.excerpt.startsWith('检查卫星'));
+ await delta({...tel,...noPlan});
+ const reqCheck=`(()=>{const card=document.querySelector('.ax-mission');return card.open && card.querySelector('summary b').textContent==='本轮请求' && card.querySelector('.ax-objective').textContent.startsWith('检查卫星') && card.querySelector('strong').innerText==='进行中' && /^00:01:/.test(card.querySelector('.ax-elapsed').innerText) && !card.querySelector('.ax-track').offsetWidth && !card.innerText.includes('%') && !card.innerText.includes('0/0') && !JSON.stringify([__codexPrism.getDebugState(),__codexPrism.getTelemetry(),window.rpc]).includes('检查卫星')})()`;
+ assert(await expr(reqCheck));await shot('request-live');
+ for(const width of [340,640,986]){await resize(width,780);const check=await expr(state);assert(check.clear&&!check.overflows.length&&check.gap>=0)}
+ await delta({turnState:{...live,freshUntilMs:Date.now()+400}});
+ await expr(`new Promise(r=>setTimeout(()=>r(true),500))`);
+ assert(await expr(`document.querySelector('.ax-mission strong').innerText==='等待更新'&&document.querySelector('.ax-elapsed').hidden`));
+ await delta({turnState:live});assert(await expr(reqCheck));
+ await delta({mission:{threadId,turnId:'ordinary',plan:[],agents:[{activity:'wait',status:'running'}]}});
+ assert(await expr(`document.querySelector('.ax-agents li')&&document.querySelector('.ax-objective').innerText.includes('检查卫星')`));
+ await delta({mission:null,turnState:{...live,request:{...live.request,excerpt:'<img src=x>'}}});assert(await expr(`!document.querySelector('.ax-objective img')`));
+ for(const key of ['turnId','threadId']){await delta({turnState:{...live,request:{...live.request,[key]:'other'}}});assert.equal((await expr(state)).open,null)}
+ for(const [status,label] of [['failed','本轮失败'],['interrupted','本轮中止'],['completed','本轮结束']]){
+   await delta({turnState:{...live,status,durationMs:74000}});const card=await expr(state);assert.equal(card.open,false);assert.equal(card.steps,label);
+   assert.equal(await expr(`document.querySelector('.ax-elapsed').textContent`),'00:01:14');
+ }
+ await delta({turnState:live});await delta({mission:{...mission,turnId:'ordinary'}});
+ assert.equal((await expr(state)).steps,'2/4');assert(await expr(`!document.querySelector('.ax-mission').textContent.includes('检查卫星')`));
+ await delta({...tel,turnState:null});console.log('request: live, widths, expiry, renewal, crew, DOM, identity, endings, plan OK');
  const db=new (require('node:sqlite').DatabaseSync)(path.join(dir,'..','goals_1.sqlite'));
  db.exec('CREATE TABLE thread_goals(thread_id TEXT PRIMARY KEY,goal_id TEXT,objective TEXT,status TEXT)');
  db.prepare('INSERT INTO thread_goals VALUES (?,?,?,?)').run(threadId,'g1','回放跨日轨迹，确认零点前后的位置连续。','active');
@@ -125,7 +166,7 @@ const report=[];
  await expr(`sh('.credits summary').click();sh('.drawer:not(.usage)').scrollTop=10000`);await frames();assert(await expr(`sh('.credits details').open && sh('.credits').innerText.includes('CREDITS.md')`));assert.equal((await expr(panelLayout)).horizontal,0);assert((await expr(panelLayout)).remaining<2);await shot('studio-bottom');
  await resize(986,780);await expr(`sh('.drawer:not(.usage)').scrollTop=0`);
  await expr(`[...sh('.drawer').querySelectorAll('.seg-btn')].find(b=>b.textContent==='Prism').click()`);assert.equal(await expr(`rpc.at(-1).patch.workspaceSkin`),'classic');
- await mount({...cfg,workspaceSkin:'classic',mascot:'off',rippleMode:'off'},{...tel,mission:null});await frames();assert(await expr(`__codexPrism.isStudioOpen()&&!document.querySelector('.ax-mission,.cx-prism-astra-plate,[data-cx-prism-astra]')&&!window.__cxAstraSkin&&!!window.__cxDualMascotRig`));
+ await mount({...cfg,workspaceSkin:'classic',mascot:'off',rippleMode:'off'},{...tel,mission:null});await frames();assert(await expr(`__codexPrism.isStudioOpen()&&!document.querySelector('.ax-mission,.cx-prism-astra-plate,[data-cx-prism-astra]')&&!window.__cxAstraSkin&&!window.__cxDualMascotRig`));
  await mount(cfg,tel);await frames();assert(await expr(`__codexPrism.isStudioOpen()&&document.querySelectorAll('.ax-mission').length===1&&!window.__cxDualMascotRig`));
  assert.equal(await expr(b.buildTeardownExpression()),true);await frames();assert(await expr(`!document.querySelector('#codex-prism-host,#codex-prism-style,.ax-mission,.cx-prism-astra-plate,[data-cx-prism]')&&!window.__codexPrism&&!window.__cxAstraDock&&document.documentElement.dataset.theme==='light'`));
  await mount(cfg,tel);await expr(`__codexPrism.openStudio()`);await frames();

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Modified 2026-12-28 for Astra R10.1 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
+/* Modified 2026-12-29 for Astra R15 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
 'use strict';
 
 // Codex Prism CLI entrypoint (L4 module).
@@ -60,7 +60,7 @@ async function main() {
   if (opts.cmd === 'check') {
     const result = await probeOnce(opts);
     const { installed, baseline, comparison } = result.hostPackage;
-    console.log('孤星 R10.2 · 只读兼容性检查');
+    console.log('孤星 v1.0.0 · 只读兼容性检查');
     console.log(`Codex 安装包 ${installed || '未知'}  /  R9 实测基线 ${baseline}`);
     if (comparison === 'changed') console.log('版本与基线不同，以下只检查当前窗口结构，不代表完整兼容。');
     if (!result.windows?.length) console.log('未发现可检查的 Codex 窗口。此检查不会启动或重启 Codex。');

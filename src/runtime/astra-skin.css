@@ -154,6 +154,18 @@ html[data-cx-prism-astra="starfield"] {
   --ax-mono: 'AX-JB', var(--ax-cn);
   --ax-label: 'AX-Saira', var(--ax-cn);
   --ax-display: 'AX-Tektur', var(--ax-cn);
+  --ax-reading: var(--ax-mono);
+  --ax-leading: 1.75;
+  --ax-chatSize: .9375rem;
+  --ax-bubblePadding: 13px 23px 13px 20px;
+  &[data-cx-prism-astra-font="system"] { --ax-reading: system-ui, var(--ax-cn); }
+  &[data-cx-prism-astra-font="serif"] { --ax-reading: Georgia, 'Noto Serif SC', SimSun, serif; }
+  &[data-cx-prism-astra-density="compact"] {
+    --ax-leading: 1.5; --ax-chatSize: .875rem; --ax-bubblePadding: 8px 17px 8px 14px;
+  }
+  &[data-cx-prism-astra-density="relaxed"] {
+    --ax-leading: 1.95; --ax-chatSize: 1rem; --ax-bubblePadding: 17px 25px 17px 22px;
+  }
   --ax-rail: clamp(236px, 15.7vw, 288px);
   --ax-red: var(--ax-accentStrong);
   --ax-tri: linear-gradient(90deg, var(--ax-accent) 0 34%, var(--ax-ochre) 34% 67%, var(--ax-teal) 67%);
@@ -442,22 +454,22 @@ html[data-cx-prism-astra="starfield"] {
     .ProseMirror, .monaco-editor, .monaco-diff-editor, .cm-editor, .CodeMirror, .xterm, .ace_editor,
     [data-mcp-app-scroll-host], [data-diff-editor], [data-code-editor], .shiki, [data-syntax-theme])) {
   :scope :is([data-conversation-role], [data-history-message-id], [data-transcript-key]) {
-    font-family: var(--ax-mono);
+    font-family: var(--ax-reading);
     font-feature-settings: 'tnum' 1, 'ss01' 1;
     color: var(--ax-ink);
     & :is(.text-foreground-secondary, time):not(pre *, code *, samp *) { color: var(--ax-ink2); }
     & .text-foreground-tertiary:not(pre *, code *, samp *) { color: var(--ax-ink3); }
     /* Desktop 26.1218 uses CSS-module roots and explicitly fonts each paragraph. */
     & [class*="MarkdownRoot-"] .markdown-prose-text:not(pre, code, pre *, code *, h1, h2, h3, h4, h1 *, h2 *, h3 *, h4 *) {
-      font-family: var(--ax-mono) !important;
-      line-height: 1.75;
+      font-family: var(--ax-reading) !important;
+      line-height: var(--ax-leading);
       color: var(--ax-ink);
     }
     & :is(.markdown, .prose, [data-message-content], [class*="MarkdownRoot-"]) {
-      font-family: var(--ax-mono);
-      font-size: 0.9375rem;
+      font-family: var(--ax-reading);
+      font-size: var(--ax-chatSize);
       font-weight: var(--ax-proseWeight);
-      line-height: 1.75;
+      line-height: var(--ax-leading);
       color: var(--ax-ink);
       & :is(h1, h2, h3, h4, h5, h6) {
         font-family: var(--ax-label); color: var(--ax-ink); font-weight: 650;
@@ -559,7 +571,7 @@ html[data-cx-prism-astra="starfield"] {
       .bg-background-user-message *, .bg-user-message *, .user-msg *, [data-testid="user-message"] *,
       [data-cx-prism-ignore] *, [data-cx-prism-composer] *, [data-cx-prism-composer]) {
     border-radius: 14px;
-    padding: 13px 23px 13px 20px;
+    padding: var(--ax-bubblePadding);
     background: var(--ax-edge) left center / 6px 100% no-repeat,
       linear-gradient(var(--ax-accent), var(--ax-accent)) right 7px top 6px / 10px 1.5px no-repeat,
       linear-gradient(var(--ax-ochre), var(--ax-ochre)) right 7px top 6px / 1.5px 10px no-repeat,
@@ -567,7 +579,7 @@ html[data-cx-prism-astra="starfield"] {
       linear-gradient(var(--ax-teal), var(--ax-teal)) right 7px bottom 6px / 1.5px 10px no-repeat, var(--ax-panel) !important;
     box-shadow: inset 0 0 0 1px var(--ax-line), 0 3px 10px #0001;
     color: var(--ax-ink) !important;
-    font: var(--ax-proseWeight) 0.875rem/1.75 var(--ax-mono);
+    font: var(--ax-proseWeight) calc(var(--ax-chatSize) - .0625rem)/var(--ax-leading) var(--ax-reading);
     & :is([data-message-content], .markdown, .prose, [class*="MarkdownRoot-"]) { font-size: inherit; }
   }
   } /* transcript scope */

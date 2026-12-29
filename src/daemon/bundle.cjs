@@ -1,4 +1,4 @@
-/* Modified 2026-12-28 for Astra R10.1 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
+/* Modified 2026-12-29 for Astra R15 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
 'use strict';
 
 // Content-hashed runtime payload compiler & delta expression builders (L3 module).
@@ -9,20 +9,7 @@ const { serializeJsonForEval } = require('../config/store.cjs');
 
 const RUNTIME_DIR = path.resolve(__dirname, '..', 'runtime');
 
-const RUNTIME_SCRIPT_ORDER = Object.freeze([
-  'motion-engine.js',
-  'vial-core.js',
-  'ripple-core.js',
-  'ripple-host.js',
-  'smooth-caret.js',
-  'dual-mascot-rig.js',
-  'astra-skin.js',
-  'astra-sky.js',
-  'astra-dock.js',
-  'astra-usage.js',
-  'astra-workbench.js',
-  'codex-prism-client.js',
-]);
+const {RUNTIME_SCRIPT_ORDER,plan,link}=require('./modules.cjs');
 
 function sha256(str) {
   return crypto.createHash('sha256').update(str, 'utf8').digest('hex').slice(0, 16);
@@ -36,32 +23,31 @@ const fonts = [
   ['AX-Tektur', 'tektur-latin-wdth-normal.woff2', '400 900'],
 ];
 function loadRuntimeAssets(config) {
-  const astra = config?.workspaceSkin === 'astra';
-  const runtime = RUNTIME_SCRIPT_ORDER.filter(name => astra
-    ? !/^(dual-mascot|ripple-)/.test(name) : !name.startsWith('astra-'));
-  const styles = astra ? ['style.css', 'astra-skin.css', 'astra-dock.css'] : ['style.css'];
-  const extras = astra ? ['astra-hud.css', 'astra-usage.css', 'astra-workbench.css', ...fonts.map(([,name]) => 'fonts/' + name)] : [];
-  const files = [...styles, ...runtime, ...extras].map(name => path.join(RUNTIME_DIR, name));
-  const signature = files.map(file => {
-    const st = fs.statSync(file);
-    return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`;
+  const graph=plan(config);
+  const {astra,styles,runtime,fragments,hud}=graph;
+  const names=[...styles,...runtime,...fragments.map(k=>'astra-'+k+'.js'),...hud];
+  if(astra)names.push(...fonts.map(([,n])=>'fonts/'+n));
+  const file=n=>path.join(RUNTIME_DIR,n);
+  const signature=names.map(name=>{
+    const st=fs.statSync(file(name));
+    return `${name}:${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`;
   }).join('|');
-  if (lastSignature === signature) return cachedAssets;
-  const text = files.slice(0, styles.length + runtime.length).map(file => fs.readFileSync(file, 'utf8'));
-  const scripts = text.slice(styles.length);
-  let css = text.slice(0, styles.length).join('\n');
-  if (astra) {
-    const hud = files.slice(text.length,text.length+3).map(p=>fs.readFileSync(p,'utf8')).join('\n');
-    scripts.unshift('const astraHudCSS = ' + serializeJsonForEval(hud) + ';');
-    for (const [i, [family, , weight]] of fonts.entries()) {
-      const src = fs.readFileSync(files[text.length + 3 + i]).toString('base64');
+  if(lastSignature===signature)return cachedAssets;
+  const read=name=>fs.readFileSync(file(name),'utf8');
+  const pieces=new Map(fragments.map(part=>[part,read('astra-'+part+'.js')]));
+  const scripts=runtime.map(name=>link(name,read(name),pieces));
+  let css=styles.map(read).join('\n');
+  if(astra){
+    scripts.unshift('const astraHudCSS = '+serializeJsonForEval(hud.map(read).join('\n'))+';');
+    for(const [family,name,weight] of fonts){
+      const src=fs.readFileSync(file('fonts/'+name)).toString('base64');
       css += '\n@font-face{font-family:' + family + ';font-weight:' + weight + ';font-display:swap;src:url(data:font/woff2;base64,' + src + ') format("woff2")}';
     }
   }
   // A changed selector must also replace the function installed in a live window.
   const selector = astra ? queryLiveThread : queryThread;
   const hash = sha256([selector, css, ...scripts].join('\n/*---*/\n'));
-  cachedAssets = { css, scripts, hash, astra, selector };
+  cachedAssets = { css, scripts, hash, astra, selector, graph, names };
   lastSignature = signature;
   return cachedAssets;
 }
@@ -73,10 +59,13 @@ function buildFullMountExpression(assets, config, telemetry, daemon = false) {
   const hashJson = serializeJsonForEval(assets.hash);
 
   return `(() => {
+    const prismStartup = !globalThis.__codexPrism;
+    const restorePage = globalThis.__codexPrism?.activePanel?.();
     const restoreStudio = globalThis.__codexPrism?.isStudioOpen?.();
     if (globalThis.__codexPrism && typeof globalThis.__codexPrism.teardown === 'function') {
       try { globalThis.__codexPrism.teardown(); } catch {}
     }
+    ${config.astraDrafts==='off'?`try { globalThis.sessionStorage?.removeItem('codex-prism:astra:drafts:v1'); } catch {}`:''}
     globalThis.__codexPrismSelectedThread = () => (${assets.selector});
     globalThis.__CODEX_PRISM_INIT_CONFIG__ = ${cfgJson};
     globalThis.__CODEX_PRISM_INIT_TELEMETRY__ = ${telJson};
@@ -91,7 +80,8 @@ function buildFullMountExpression(assets, config, telemetry, daemon = false) {
     ${assets.scripts.join('\n;\n')}
     globalThis.__codexPrismBundleHash = ${hashJson};
     ${daemon ? 'globalThis.__codexPrism?.keepAlive?.();' : ''}
-    if (restoreStudio) globalThis.__codexPrism?.openStudio?.();
+    if (restorePage && ${!!assets.astra}) globalThis.__codexPrism?.restorePanel?.(restorePage);
+    else if (restoreStudio) globalThis.__codexPrism?.openStudio?.();
     // Never echo project history, usage or preferences over CDP on mount.
     return {mounted: Boolean(globalThis.__codexPrism && document.getElementById('codex-prism-host')),
       styleMounted: Boolean(document.getElementById('codex-prism-style'))};
@@ -124,7 +114,7 @@ function buildTeardownExpression() {
     document.getElementById('codex-prism-mascot-stage')?.remove();
     document.getElementById('ag-prism-habitat-light-css')?.remove();
     document.querySelectorAll('.cx-prism-ripple-stage, .cx-prism-smooth-caret').forEach((n) => n.remove());
-    document.querySelectorAll('.cx-prism-project-overview, .cx-prism-composer-rim, .cx-prism-astra-plate, .ax-mission[data-cx-prism-ignore]').forEach(n => n.remove());
+    document.querySelectorAll('.cx-prism-project-overview, .cx-prism-composer-rim, .cx-prism-astra-plate, .ax-mission[data-cx-prism-ignore], [data-cx-prism-flow-ui]').forEach(n => n.remove());
     for (const node of document.querySelectorAll('*')) {
       for (const attr of node.getAttributeNames()) {
         if (attr === 'data-cx-prism' || attr.startsWith('data-cx-prism-')) node.removeAttribute(attr);
@@ -133,7 +123,7 @@ function buildTeardownExpression() {
     for (const key of ['__codexPrismBundleHash','__codexPrism','__codexPrismRpc','__codexPrismSelectedThread',
       '__CODEX_PRISM_INIT_CONFIG__','__CODEX_PRISM_INIT_TELEMETRY__','__cxMotionEngine','__agMotionEngine',
       '__cxVialCore','__agVialCore','__cxSmoothCaret','__agPrismSmoothCaret','__cxRippleHost','__cxRippleCore',
-      '__cxAstraSkin','__cxAstraDock','__cxWorkbench','AstraUsage','__agCsRippleCore','__cxDualMascotRig','__agDualMascotRig','__agPrismMascotArt']) delete globalThis[key];
+      'AstraStudio','__cxAstraMeter','__cxAstraSkin','__cxAstraDock','__cxWorkbench','AstraUsage','AstraCapsule','AstraFlow','AstraOrganizer','__agCsRippleCore','__cxDualMascotRig','__agDualMascotRig','__agPrismMascotArt']) delete globalThis[key];
     return Boolean(ok);
   })()`;
 }

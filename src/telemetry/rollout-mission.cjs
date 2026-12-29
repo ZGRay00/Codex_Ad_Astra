@@ -1,7 +1,8 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
-const { observeAgents, publicAgents, agentRefs } = require('./rollout-agents.cjs');
+const agents = () => require('./rollout-agents.cjs');
+const monitor = () => require('./rollout-capsule.cjs');
 
 // Private, copy-on-write sidecar. Neither stats, cache entries, their clones nor
 // the overview JSON contain plan text. Only a verified window gets a copy.
@@ -46,8 +47,9 @@ function source(state, bytes) {
 async function missionMatches(fd, state) {
   const current = sessions.get(state);
   if (!current) return true;
-  const refs = [current.turnSource, current.planSource, current.receiptSource, current.goalSource,
-    current.headerSource, current.endSource, current.resetSource, ...agentRefs(current), ...(current.settled || []),
+  const refs = [current.turnSource, current.requestSource, current.planSource, current.receiptSource, current.goalSource,
+    current.headerSource, current.endSource, current.resetSource, ...(current.agentPending || current.agents || current.agentRecent || current.agentSettled ? agents().agentRefs(current) : []), ...(current.settled || []),
+    current.capsule?.issueSource, current.capsule?.compactSource, current.capsule?.sample?.source,
     ...(current.pending || []).flatMap(p => [p.source, p.receipt])];
   // Calls, receipts and agent updates are often consecutive lines. Coalesce
   // only touching reads, not the evidence: check every digest and both LFs.
@@ -112,8 +114,39 @@ function turnStateFor(data, threadId, entry, live = false) {
   return { turnId, status, startedAtMs, completedAtMs, durationMs, live, freshUntilMs,
     confirmed: Boolean(current.explicitStart && status !== 'unknown' && (!current.closed || current.explicitEnd) && entry?.complete === true) };
 }
-function observeMission(state, row, bytes) {
+function capsuleFor(data, threadId, entry, turnState) {
+  if (!entry?.complete || !verifiedSession(data, threadId)) return null;
+  return monitor().capsuleForTurn(sessions.get(data), turnState);
+}
+function observeMission(state, row, bytes, flags = {}) {
   if (!row) return;
+  const before = sessions.get(state);
+  reduceMission(state, row, bytes, flags.mission !== false);
+  if (flags.capsule === false) return;
+  const current = sessions.get(state);
+  if (!current?.explicitStart || row.type === 'response_item' ||
+      (state.forked && !(Date.parse(row.timestamp) > state.forkAt))) return;
+  const capsule = monitor().updateCapsule(before, current, row, () => source(state, bytes));
+  if (capsule !== current.capsule) sessions.set(state, { ...current, capsule });
+}
+// Newer native logs omit event_msg.user_message and represent both user
+// prompts and injected context as role=user. Require per-part provenance,
+// exact turn binding and (when present) the retained message identity.
+function authoredText(row, turnId) {
+  const p = row.payload;
+  if (row.type !== 'response_item' || p?.type !== 'message' || p.role !== 'user') return null;
+  const meta = p.internal_chat_message_metadata_passthrough, retained = row.metadata?.retained_source;
+  if (meta?.turn_id !== turnId || !turnId || !Array.isArray(p.content) ||
+      !Array.isArray(meta.content_item_kinds) || !Array.isArray(meta.content_item_metadata) ||
+      p.content.length !== meta.content_item_kinds.length || p.content.length !== meta.content_item_metadata.length ||
+      p.content.length > 256) return null;
+  if (retained != null && (retained.complete !== true || retained.id?.turn_id !== turnId ||
+      retained.id?.role !== 'user' || !p.id || retained.id.message_id !== p.id)) return null;
+  const parts = p.content.filter((item,i) => item?.type === 'input_text' && typeof item.text === 'string' &&
+    meta.content_item_kinds[i] === 'user.text' && meta.content_item_metadata[i]?.provenance?.type === 'user');
+  return parts.length ? parts.map(item => item.text).join(' ') : null;
+}
+function reduceMission(state, row, bytes, tasks) {
   if (row.type === 'session_meta') {
     sessions.delete(state);
     const id = row.payload?.id;
@@ -173,6 +206,24 @@ function observeMission(state, row, bytes) {
     return;
   }
   if (!turnId || closed || ((rpc || id != null) && id !== turnId)) return;
+  // Remember only an offset and a digest, never request text in project scans.
+  // Native user_message often lacks turn_id. Only bind it inside a unique
+  // explicit turn, with a timestamp consistent with that boundary. Later
+  // steering messages must not replace the original task.
+  if (tasks && current.explicitStart && !current.requestSeen && !state.subagent &&
+      (event === 'user_message' || (row.type === 'response_item' && p.type === 'message' && p.role === 'user'))) {
+    const at = timestamp(row.timestamp), attribution = p.turn_attribution?.turn_id;
+    if (attribution != null && attribution !== turnId) return;
+    if (event === 'user_message') {
+      if (id == null && attribution == null && (current.overlap || at == null || current.startedAtMs == null)) return;
+    } else if (authoredText(row, turnId) == null) return;
+    if (at != null && current.startedAtMs != null && at < current.startedAtMs) return;
+    const requestSource = bytes.length <= MAX_ROW && (event !== 'user_message' || typeof p.message === 'string') ? {
+      offset: state.size, length: bytes.length, hash: createHash('sha256').update(bytes).digest('hex')
+    } : null;
+    sessions.set(state, { ...current, requestSeen: true, requestSource });
+    return;
+  }
   if (event && id == null && ['task_complete','turn_aborted','error','plan_update'].includes(event)) {
     const at=timestamp(row.timestamp);
     if (current.overlap || (at!=null && current.startedAtMs!=null && at<current.startedAtMs)) {
@@ -200,10 +251,10 @@ function observeMission(state, row, bytes) {
     sessions.set(state, { ...current, agentPending, pending });
     return;
   }
-  if (bytes.length <= MAX_ROW && (method === 'item/completed' || method === 'turn/completed' ||
+  if (tasks && bytes.length <= MAX_ROW && (method === 'item/completed' || method === 'turn/completed' ||
       (typeof event === 'string' && event.startsWith('collab_')) ||
       (response && (p.type === 'function_call' || p.type === 'function_call_output')))) {
-    const next = observeAgents(current, row, p, event, method, { source: source(state, bytes), order: state.size });
+    const next = agents().observeAgents(current, row, p, event, method, { source: source(state, bytes), order: state.size });
     if (next !== current) { current = next; sessions.set(state, current); }
   }
   const error = (event === 'error' || (method === 'error' && p.willRetry === false)) && p.willRetry !== true && p.will_retry !== true;
@@ -228,6 +279,7 @@ function observeMission(state, row, bytes) {
       endSource: source(state, bytes) });
     return;
   }
+  if (!tasks) return;
   // Codex can log a syntactically valid call even when the tool is unsupported.
   // Request order wins, not receipt order. Hold an older success while a newer
   // call is unresolved. Copy on write: provisional rows share the LF checkpoint.
@@ -271,12 +323,43 @@ function observeMission(state, row, bytes) {
   }
 }
 
-function missionFor(data, threadId) {
+// A selected live plain file is the only source of excerpts. Match both
+// file identity and the exact LF-delimited row before using any text.
+async function requestFor(file, entry, threadId, signal) {
+  const state = sessions.get(entry.data), ref = state?.requestSource;
+  if (!file || !ref || signal?.aborted || !entry.complete || !verifiedSession(entry.data, threadId)) return '';
+  const same = s => s.isFile() && s.ino === entry.ino && s.dev === entry.dev && s.birthtimeMs === entry.birth &&
+    s.size === entry.size && s.mtimeMs === entry.mtime && s.ctimeMs === entry.ctime;
+  let fd;
+  try {
+    fd = await require('node:fs').promises.open(file, 'r');
+    if (!same(await fd.stat()) || ref.offset < 1) return '';
+    const block = Buffer.allocUnsafe(ref.length + 2);
+    if ((await fd.read(block, 0, block.length, ref.offset - 1)).bytesRead !== block.length ||
+        block[0] !== 10 || block.at(-1) !== 10 || !same(await fd.stat()) || signal?.aborted) return '';
+    const bytes = block.subarray(1, -1);
+    if (createHash('sha256').update(bytes).digest('hex') !== ref.hash) return '';
+    const row = JSON.parse(bytes.toString('utf8'));
+    const message = row.type === 'event_msg' && row.payload?.type === 'user_message' ? row.payload.message : authoredText(row, state.turnId);
+    if (typeof message !== 'string') return '';
+    const text = message.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\s]+/gu, ' ').trim();
+    // Omit likely credentials, context envelopes and pasted data rather than
+    // attempting to reconstruct a prompt from tool/assistant messages.
+    if (/^(?:<|```|data:|# AGENTS\.md)|(?:password|passwd|secret|api[_-]?key|token|密码|密钥)\s*[:=：]|\bBearer\s+|\b(?:sk-|gh[pousr]_|github[_]pat_)[\w-]{8,}|BEGIN\s[^\n]{0,80}PRIVATE\sKEY/i.test(text)) return '';
+    const chars = Array.from(text.slice(0, 256));
+    return chars.length > 96 ? chars.slice(0, 95).join('') + '…' : text;
+  } catch { return ''; } finally { await fd?.close().catch(() => {}); }
+}
+
+function missionFor(data, threadId, includeGoals = false) {
   const current = sessions.get(data);
   if (!current?.turnId || !verifiedSession(data, threadId)) return null;
   const { turnId, plan, goal } = current;
-  const agents = publicAgents(current);
-  if (!plan?.length && !agents.length) return null;
+  const agents = require('./rollout-agents.cjs').publicAgents(current);
+  if (!plan?.length && !agents.length) {
+    if (!includeGoals || !goal) return null;
+    return { threadId, goalId: 'notice:' + turnId, goal: { ...goal }, plan: [] };
+  }
   return structuredClone({ threadId, turnId, plan: plan || [], ...(goal && { goal }), ...(agents.length && { agents }) });
 }
 
@@ -287,4 +370,4 @@ function awaitingPlan(state) {
 function discardPending(state, bytes) {
   if (awaitingPlan(state)) sessions.set(state, { ...sessions.get(state), pending: null, agentPending: null, resetSource: source(state, bytes) });
 }
-module.exports = { copyMission, observeMission, missionMatches, missionFor, turnStateFor, verifiedSession, awaitingPlan, discardPending };
+module.exports = { requestFor, copyMission, observeMission, missionMatches, missionFor, turnStateFor, verifiedSession, awaitingPlan, discardPending, capsuleFor };

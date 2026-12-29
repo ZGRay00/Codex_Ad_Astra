@@ -13,7 +13,7 @@
 .ax-deck header{display:flex;align-items:center;justify-content:space-between;border-top:3px solid var(--ax-accent);padding-block:9px 0}
 .ax-deck header b{font:600 13px var(--ax-display);letter-spacing:.12em}
 .ax-deck header b::before{content:'';display:inline-block;vertical-align:middle;width:25px;height:13px;margin-right:10px;background:repeating-linear-gradient(115deg,var(--ax-accent) 0 2px,transparent 2px 4px)}
-.ax-deck nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;border-bottom:1px solid var(--ax-line)}
+.ax-deck nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;border-bottom:1px solid var(--ax-line)}
 .ax-deck button,.ax-deck input,.ax-deck textarea{font:inherit;color:var(--ax-ink);background:var(--ax-bg);border:1px solid var(--ax-line);border-radius:7px;min-height:32px;padding:6px 10px}
 .ax-deck button{cursor:pointer;user-select:none;line-height:1.35}
 .ax-deck nav button{padding-inline:3px;font-weight:600}
@@ -43,9 +43,12 @@
 .ax-deck button.deck-link{flex:1 1 50%;display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:transparent;border-color:transparent;padding:7px 4px}
 .ax-deck .deck-link:hover{background:var(--ax-side)}
 .deck-link small{display:block;font-size:12px;color:var(--ax-ink2);margin-top:3px}
-@media(max-width:540px){.ax-deck nav{grid-template-columns:repeat(3,minmax(0,1fr))}.ax-deck header,.ax-deck nav,.deck-body,.deck-note{padding-inline:10px}.deck-card input{flex-basis:100%}.deck-row strong{min-width:72px}.ax-deck button{padding-inline:7px}}
+@media(max-width:540px){.ax-deck nav{grid-template-columns:repeat(4,minmax(0,1fr))}.ax-deck header,.ax-deck nav,.deck-body,.deck-note{padding-inline:10px}.deck-card input{flex-basis:100%}.deck-row strong{min-width:72px}.ax-deck button{padding-inline:7px}}
 @container ax-hud (max-width:710px){.vial-box :is(.ax-week,.ax-cache,.ax-total)::before{display:none}.vial-box{gap:7px}}
 @container ax-hud (max-width:650px){.vial-box .ax-total{display:none}}
 @container ax-hud (max-width:575px){.vial-box .ax-cache{display:none}}
 @container ax-hud (max-width:430px){.vial-box :is(.ax-five,.ax-week){display:none}}
 @container ax-hud (max-width:220px){.vial-box .ax-context :is(span,svg){display:none}}
+.org-project strong{cursor:grab;flex:1 1 140px}.org-project small{font-size:11px;color:var(--ax-ink2)}
+.ax-deck .org-project button:disabled{opacity:.45;cursor:default}.org-list .deck-link{display:block}
+.ax-deck .deck-body>input{width:100%}.ax-deck .org-project input{flex:1 1 122px}

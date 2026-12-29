@@ -12,12 +12,14 @@
   const actions = ['spawnAgent', 'sendInput', 'resumeAgent', 'wait', 'closeAgent', 'started', 'interacted', 'interrupted'];
   const terms = {
     'zh-CN': {
+      request: '本轮请求', missing: '暂无可用的请求摘要', stale: '等待更新', ended: '本轮结束',
       agents: '子代理', single: '代理', current: '当前', parallel: '并行', elapsed: '本轮用时', used: '目标累计',
       completed: '本轮已完成', failed: '本轮失败', interrupted: '本轮中止',
       states: ['初始化中', '运行中', '已中止', '已完成', '失败', '已关闭', '未找到', '已启动', '状态未知'],
       activity: ['创建', '发送输入', '恢复', '等待', '关闭', '启动', '交互', '中止'],
     },
     en: {
+      request: 'This request', missing: 'No request preview available', stale: 'Awaiting update', ended: 'Turn ended',
       agents: 'Agents', single: 'Agent', current: 'Current', parallel: 'Parallel', elapsed: 'Turn elapsed', used: 'Goal time',
       completed: 'Turn complete', failed: 'Turn failed', interrupted: 'Turn stopped',
       states: ['Initializing', 'Running', 'Interrupted', 'Completed', 'Failed', 'Closed', 'Not found', 'Started', 'Unknown'],
@@ -121,7 +123,10 @@
       const active = list.querySelector('.ax-inProgress');
       if (active && box.open) pinned = active.offsetTop + active.offsetHeight > body.scrollTop && active.offsetTop < body.scrollTop + body.clientHeight;
     });
+    let staleTimer;
     function clear() {
+      if (staleTimer != null) G.clearTimeout(staleTimer);
+      staleTimer = null;
       resize?.disconnect(); followed = ''; pinned = true;
       resetClock();
       if (key) {
@@ -133,12 +138,16 @@
       }
     }
     function sync(anchor, tel, lang, mode) {
-      const m = tel.mission, plan = m?.plan;
+      const t = tel.turnState, r = t?.request;
+      const fallback = !!(r && t.live && t.confirmed && r.threadId === tel.threadId && t.turnId && r.turnId === t.turnId &&
+        typeof r.excerpt === 'string' && r.excerpt.length <= 192 && ['inProgress','completed','failed','interrupted'].includes(t.status) &&
+        (!tel.mission || (!tel.mission.goal && tel.mission.turnId === t.turnId && !tel.mission.plan?.length)));
+      const m = tel.mission || (fallback ? {threadId:r.threadId, turnId:t.turnId, plan:[]} : null), plan = m?.plan;
       const g = m?.goal;
       const validGoal = typeof g?.objective === 'string' && g.objective.trim() && goals.includes(g.status);
       const agents = m?.agents ?? [];
       const hasPlan = Array.isArray(plan) && plan.length > 0;
-      const standalone = !hasPlan && !agents.length;
+      const standalone = !fallback && !hasPlan && !agents.length;
       const owner = standalone ? m?.goalId : m?.turnId;
       if (mode === 'off' || !anchor?.isConnected || !tel.threadId || m?.threadId !== tel.threadId ||
           typeof owner !== 'string' || !owner || !Array.isArray(plan) || plan.length > 64 || (standalone && !validGoal) ||
@@ -149,38 +158,53 @@
       const turn = !standalone && tel.turnState?.turnId === m.turnId ? tel.turnState : null;
       const terminal = ['completed', 'failed', 'interrupted'].includes(turn?.status) ? turn.status : null;
       showClock(turn, text.elapsed);
-      const stamp = JSON.stringify([lang, m, terminal]);
+      const expiry = fallback && !terminal && Number.isSafeInteger(t.freshUntilMs) ? t.freshUntilMs : 0;
+      const remaining = expiry - Date.now();
+      const stale = fallback && !terminal && remaining <= 0;
+      const stamp = JSON.stringify([lang, m, terminal, fallback && r.excerpt, expiry, stale]);
       if (stamp === fingerprint) return;
       fingerprint = stamp;
+      if (staleTimer != null) G.clearTimeout(staleTimer);
+      staleTimer = null;
+      if (remaining > 0) staleTimer = G.setTimeout(() => {
+        resetClock();
+        count.textContent = text.stale;
+        count.className = 'ax-paused';
+        head.setAttribute('aria-label', [title, count, stats].map(n => n.textContent).filter(Boolean).join(' · '));
+      }, remaining);
       const totals = statuses.map(s => plan.filter(p => p.status === s).length);
       const goalStatus = validGoal && (g.status === 'active' ? dict[2] : dict[4 + goals.indexOf(g.status)]);
       const limited = validGoal && !['active', 'complete'].includes(g.status);
-      const done = standalone ? g.status === 'complete' : !limited && totals[0] === plan.length &&
+      const done = fallback ? !!terminal : standalone ? g.status === 'complete' : !limited && totals[0] === plan.length &&
         agents.every(a => a.status === 'completed') && (!terminal || terminal === 'completed');
-      const newKey = JSON.stringify([tel.threadId, standalone, owner, done]);
+      const newKey = JSON.stringify([tel.threadId, standalone, owner, done, fallback]);
       const changed = newKey !== key;
       if (changed) {
         key = newKey;
         box.open = preferences.get(key) ?? !done;
       }
-      symbol.firstChild.setAttribute('d', standalone ? target : checklist);
+      symbol.firstChild.setAttribute('d', standalone || fallback ? target : checklist);
       count.className = standalone ? 'ax-' + g.status : '';
-      title.textContent = standalone ? dict[4] : hasPlan ? dict[0] : text.agents;
-      tag.textContent = standalone ? 'GOAL' : hasPlan ? 'TASK LOG' : 'CREW';
+      title.textContent = fallback ? text.request : standalone ? dict[4] : hasPlan ? dict[0] : text.agents;
+      tag.textContent = fallback ? 'REQUEST' : standalone ? 'GOAL' : hasPlan ? 'TASK LOG' : 'CREW';
       list.hidden = track.hidden = percent.hidden = !hasPlan;
       percent.textContent = hasPlan ? `${Math.floor(100 * totals[0] / plan.length)}%` : '';
       const current = plan.flatMap((p,i) => p.status === 'inProgress' ? [i+1] : []);
       const details = [];
       if (current.length) details.push(current.length === 1 ? `${text.current} #${current[0]}` : `${text.parallel} ×${current.length}`);
       if (totals[2]) details.push(`${totals[2]} ${dict[3]}`);
-      if (hasPlan && agents.length) details.push(`${text.agents} ×${agents.length}`);
+      if ((hasPlan || fallback) && agents.length) details.push(`${text.agents} ×${agents.length}`);
       stats.textContent = details.join(' · ');
       stats.hidden = !details.length;
-      phase.textContent = terminal && terminal !== 'completed' ? text[terminal] :
+      phase.textContent = fallback ? '' : terminal && terminal !== 'completed' ? text[terminal] :
         !standalone && limited ? goalStatus : terminal ? text[terminal] : '';
       phase.hidden = !phase.textContent;
       phase.className = 'ax-phase' + (limited || (terminal && terminal !== 'completed') ? ' ax-alert' : '');
       count.textContent = standalone ? goalStatus : hasPlan ? `${totals[0]}/${plan.length}` : String(agents.length);
+      if (fallback) {
+        count.textContent = terminal === 'completed' ? text.ended : terminal ? text[terminal] : stale ? text.stale : dict[2];
+        count.className = terminal ? (terminal === 'completed' ? '' : 'ax-blocked') : stale ? 'ax-paused' : 'ax-active';
+      }
       head.setAttribute('aria-label', [title, count, percent, phase, stats].map(n => n.textContent).filter(Boolean).join(' · '));
       track.replaceChildren();
       if (plan.length <= 16) {
@@ -224,8 +248,9 @@
         crew.append(group);
       }
       goal.replaceChildren();
-      goal.hidden = !validGoal;
-      if (!goal.hidden) {
+      goal.hidden = !validGoal && !fallback;
+      if (fallback) goal.append(element('span', null, r.excerpt || text.missing));
+      if (validGoal) {
         if (!standalone) goal.append(icon(target));
         if (!standalone) goal.append(element('b', null, dict[4] + (g.status === 'active' ? '' : ' · ' + goalStatus)));
         const objective = element('span', null, g.objective);
@@ -233,6 +258,8 @@
           objective.append(element('small', 'used', `${text.used} ${duration(g.timeUsedSeconds * 1000)}`));
         goal.append(objective);
       }
+      if (fallback) body.prepend(goal);
+      else body.append(goal);
       const nextFollow = current.join(',');
       if (changed || followed !== nextFollow) pinned = true;
       followed = nextFollow;
@@ -242,38 +269,5 @@
     }
     return { sync, clear, missing: () => Boolean(key && !box.isConnected) };
   }
-  function makeMeter(button) {
-    const slots = ['five', 'week', 'cache', 'total', 'context'].map((name, i) => {
-      const slot = element('span', name), caption = element('span'), value = element('b');
-      slot.append(icon([
-        'M2 10a8 8 0 1 1 16 0 8 8 0 1 1-16 0M10 5v5l4 2',
-        'M3 4h14v13H3zM3 8h14M6 2v4M14 2v4',
-        'M3 5a7 3 0 1 1 14 0 7 3 0 1 1-14 0v10a7 3 0 0 0 14 0V5M3 10a7 3 0 0 0 14 0',
-        'M1 10h4l3-7 4 14 3-7h4',
-        'M8 2a8 8 0 1 0 10 10H8zM11 2a7 7 0 0 1 7 7h-7z',
-      ][i]), caption, value);
-      return { slot, caption, value };
-    });
-    const vial = element('span', 'vial');
-    vial.setAttribute('aria-hidden', 'true');
-    button.replaceChildren(...slots.map(v => v.slot), vial);
-    function render(t, lang, fmt, remaining, hit) {
-      const words = lang === 'zh-CN' ? ['5h 剩余', '7d 剩余', '上次缓存命中', '会话', '上下文剩余'] :
-        ['5h left', '7d left', 'Last cache hit', 'Session', 'Context left'];
-      const pct = value => Number.isFinite(value) ? `${Math.floor(Math.max(0, Math.min(100, value)))}%` : '—';
-      const left = used => Number.isFinite(used) ? pct(100 - used) : '—';
-      const values = [left(t.primaryUsedPct), left(t.secondaryUsedPct), pct(hit),
-        t.available && Number.isFinite(t.sessionTotalTokens) ? fmt(t.sessionTotalTokens) + ' tok' : '—', pct(remaining)];
-      for (const [i, n] of slots.entries()) {
-        n.caption.textContent = words[i];
-        n.value.textContent = values[i];
-      }
-      vial.style.setProperty('--level', remaining == null ? '0%' : pct(100 - remaining));
-      vial.title = (lang === 'zh-CN' ? '水位：上下文已用 ' : 'Vial: context used ') + pct(remaining == null ? null : 100 - remaining);
-      button.title = [...words.map((w,i) => w + ' ' + values[i]), vial.title].join(' · ');
-      button.setAttribute('aria-label', button.title);
-    }
-    return { render };
-  }
-  G.__cxAstraDock = { makeMeter, makePanel };
+  G.__cxAstraDock = { makePanel };
 })(globalThis);

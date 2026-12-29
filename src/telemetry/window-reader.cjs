@@ -3,8 +3,7 @@
 const path = require('node:path');
 const { getCodexSessionsDir, telemetryFromState } = require('./codex-rollout-reader.cjs');
 const { listSessionRollouts, createRolloutCache, createCompressedReader } = require('./project-overview.cjs');
-const { withThreadGoal } = require('./thread-goal.cjs');
-const { missionFor, turnStateFor, verifiedSession } = require('./rollout-mission.cjs');
+
 
 function selectedThread(liveOnly = false) {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,12 +68,12 @@ function guardThread(id, expression, liveOnly = false) {
   return `(${liveOnly ? queryLiveThread : queryThread} === ${JSON.stringify(id)} ? (${expression}) : null)`;
 }
 
-function createWindowReader(dir = getCodexSessionsDir(), sharedCache) {
-  const cache = sharedCache ?? createRolloutCache();
+function createWindowReader(dir = getCodexSessionsDir(), sharedCache, flags = {}) {
+  const cache = sharedCache ?? createRolloutCache(flags);
   const isLive = file => !path.relative(dir, file).startsWith('..' + path.sep);
   const retry = new Set();
   let files = new Map(), pendingIndex, indexedAt = -Infinity;
-  const readCompressed = sharedCache?.readCompressed ?? createCompressedReader();
+  const readCompressed = sharedCache?.readCompressed ?? createCompressedReader(flags);
   async function rebuild() {
     const paths = await listSessionRollouts(dir, true);
     const next = new Map();
@@ -90,7 +89,7 @@ function createWindowReader(dir = getCodexSessionsDir(), sharedCache) {
     indexedAt = Date.now();
   }
   async function read(id, includeGoals = false, signal) {
-    let chosen, chosenLive = false;
+    let chosen, chosenFile, chosenLive = false;
     if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       id = id.toLowerCase();
       const livePlain = files.get(id)?.some(file => isLive(file) && !/\.zst$/i.test(file));
@@ -112,7 +111,7 @@ function createWindowReader(dir = getCodexSessionsDir(), sharedCache) {
             const entry = await cache.read(file);
             present = true;
             if (typeof entry.data.session !== 'string' || entry.data.session.toLowerCase() !== id) continue;
-            if (!chosen || entry.mtime > chosen.mtime) { chosen = entry; chosenLive = live; }
+            if (!chosen || entry.mtime > chosen.mtime) { chosen = entry; chosenFile = file; chosenLive = live; }
           } catch (err) { if (err.code !== 'ENOENT') present = true; }
         }
         if (present || signal?.aborted) break;
@@ -127,15 +126,24 @@ function createWindowReader(dir = getCodexSessionsDir(), sharedCache) {
       if (!chosen && !signal?.aborted && files.get(id) === paths) retry.add(id);
     }
     // No fallback for model, context, usage or activity, even on the home page.
-    if (signal?.aborted || (id != null && !chosen)) return { ...telemetryFromState(null), mission: null, turnState: null };
+    if (signal?.aborted || (id != null && !chosen)) return { ...telemetryFromState(null), mission: null, turnState: null, capsule: null };
     const data = chosen?.data;
     const quota = cache.quotaFor ? cache.quotaFor(data) : data?.quota;
     const tel = telemetryFromState(data, { mtimeMs: chosen?.mtime }, quota);
     const window = data?.token?.payload.info.model_context_window;
     if (!Number.isFinite(window) || window <= 0) tel.available = false;
+    if (flags.mission === false && flags.capsule === false) return tel;
+    const {requestFor,missionFor,turnStateFor,verifiedSession,capsuleFor} = require('./rollout-mission.cjs');
     tel.turnState = turnStateFor(data, id, chosen, chosenLive);
-    tel.mission = missionFor(data, id);
-    if (includeGoals && chosen && verifiedSession(data, id)) tel.mission = withThreadGoal(dir, id, tel.mission);
+    if (flags.capsule !== false) tel.capsule = capsuleFor(data, id, chosen, tel.turnState);
+    if (flags.mission === false) return tel;
+    tel.mission = missionFor(data, id, includeGoals);
+    if (includeGoals && chosen && verifiedSession(data, id)) tel.mission = require('./thread-goal.cjs').withThreadGoal(dir, id, tel.mission);
+    const t = tel.turnState;
+    if (includeGoals && t?.confirmed && t.live && !data.subagent && !tel.mission?.goal && !tel.mission?.plan?.length) {
+      const excerpt = await requestFor(chosenFile, chosen, id, signal);
+      if (!signal?.aborted) t.request = { threadId: id, turnId: t.turnId, excerpt };
+    }
     return tel;
   }
   return read;

@@ -12,11 +12,11 @@ for(const k of ['SystemRoot','Path','COMSPEC','PATHEXT','WINDIR','SYSTEMDRIVE','
 const read=createWindowReader(sessions);const results=[];let n=0;
 async function inspect(){const files=fs.existsSync(sessions)?fs.readdirSync(sessions,{recursive:true}).filter(k=>k.endsWith('.jsonl')):[];
  if(files.length!==1)return {files:files.length};
- const id=files[0].slice(-42,-6);const {mission,turnState:t,usage:u}=await read(id,true);
+ const id=files[0].slice(-42,-6);const {mission,turnState:t,usage:u,capsule:c}=await read(id,true);
  const rows=fs.readFileSync(path.join(sessions,files[0]),'utf8').trim().split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
  const events=rows.map(r=>r.type==='event_msg'?r.payload.type:r.type==='response_item'?r.payload.type+(r.payload.name==='update_plan'?':update_plan':''):r.type);
  const receipts=rows.filter(r=>r.payload?.type==='function_call_output').map(r=>['Plan updated','unsupported call: update_plan'].includes(r.payload.output)?r.payload.output:'other');
- return {turn:t?.status,confirmed:t?.confirmed,live:t?.live,input:u?.inputTokens,output:u?.outputTokens,ended:events.includes('task_complete'),receipts,steps:mission?.plan.map(x=>x.status)??null,goal:mission?.goal?.status??null};}
+ return {request:t?.request?.excerpt==='Test only. Use update_plan on two synthetic steps. Do not use other tools.',monitor:c?.status??null,ttft:c?.ttftMs??null,speed:c?.tokensPerSecond??null,turn:t?.status,confirmed:t?.confirmed,live:t?.live,input:u?.inputTokens,output:u?.outputTokens,ended:events.includes('task_complete'),receipts,steps:mission?.plan.map(x=>x.status)??null,goal:mission?.goal?.status??null};}
 const server=http.createServer(async(req,res)=>{
  if(!req.url.endsWith('/responses')||req.method!=='POST'||n>=3){res.writeHead(404);res.end();return;}
  let input='';for await (const chunk of req)input+=chunk;
@@ -41,6 +41,6 @@ server.listen(0,'127.0.0.1',()=>{
  const ok=checkGoal ? results.map(r=>r.goal).join()==='active,complete,complete'&&results.every(r=>r.steps?.length===0)
  : reject ? results.every(r=>r.steps===null&&r.receipts.includes('unsupported call: update_plan'))
  : results[0]?.steps?.join()==='completed,inProgress'&&results[1]?.steps?.join()==='completed,completed'&&results[2]?.steps?.join()==='completed,completed'&&results[2].receipts.join()==='Plan updated,Plan updated';
- const pass=ok&&results[2].ended&&results.map(r=>r.turn).join()==='inProgress,inProgress,completed'&&results.every((r,i)=>r.confirmed&&r.live&&r.input===100*(i+1)&&r.output===25*(i+1));console.log('pass',pass);if(!pass)process.exitCode=1;
+ const pass=ok&&results.every(r=>r.request===reject&&r.speed===null&&(!r.monitor||r.monitor===r.turn))&&results[2].ended&&results.map(r=>r.turn).join()==='inProgress,inProgress,completed'&&results.every((r,i)=>r.confirmed&&r.live&&r.input===100*(i+1)&&r.output===25*(i+1));console.log('pass',pass);if(!pass)process.exitCode=1;
  });
 });

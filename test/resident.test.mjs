@@ -98,6 +98,14 @@ test('on-demand: no tray, auto-launch, window hiding or passive host start',()=>
   const cs=fs.readFileSync(new URL('../PrismResident.cs',import.meta.url),'utf8');assert.doesNotMatch(cs,/NotifyIcon|ShowWindow|Standby|GetLastInputInfo|System.Windows.Forms|"warm"/);assert.match(cs,/if\(!click\)return;/);
   const js=fs.readFileSync(new URL('../bin/resident.cjs',import.meta.url),'utf8');assert.match(js,/autoLaunch:false, wakeOnStart:false/);assert.doesNotMatch(js,/['"]warm['"]/);
 });
+test('resident: reserve never activates the app, retains no old click, and obeys bounded stop-aware retry',()=>{
+  const cs=fs.readFileSync(new URL('../PrismResident.cs',import.meta.url),'utf8');
+  const guard=cs.slice(cs.indexOf('static int Guard('),cs.indexOf('static int Main('));
+  assert.match(guard,/"--worker"/);assert.doesNotMatch(guard,/Activate\(|Send\("open"\)|open\.Set\(|"--open"/);
+  assert.match(guard,/open\.Reset\(\)/);assert.match(guard,/history\.Count>=3/);assert.match(guard,/300000/);
+  assert.match(guard,/stop\.WaitOne\(delay\)[\s\S]+Blocked\(stop\)/);assert.match(cs,/ManualReset,Prefix\+"stop"/);
+  const js=fs.readFileSync(new URL('../bin/resident.cjs',import.meta.url),'utf8');assert.doesNotMatch(js,/--recover/);
+});
 test('resident: late cancel prevents spawn even with a valid executable',async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'prism-guard-'));
   try { const res=await launchCodexWithBridge({exePath:process.execPath,isolatedProfile:true,userDataDir:tmp,resident:true,canLaunch:()=>false});assert.equal(res.reason,'CANCELLED'); }

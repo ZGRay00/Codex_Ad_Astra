@@ -1,4 +1,4 @@
-/* Modified 2026-12-28 for Astra R10.1 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
+/* Modified 2026-12-29 for Astra R15 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
 // Codex Prism Browser Runtime & Shadow-DOM Optical Studio (GPL-3.0-only)
 // Derived & adapted on 2026-12-08 from Obsidian Prism by RMvdesi (https://github.com/RMvdesi/obsidian-prism).
 // Pure DOM API construction (Trusted-Types safe), 0fps idle sleep on settled water vial/ripple, full teardown support.
@@ -463,11 +463,11 @@
 
   // Each bundle has exactly one skin. Changing skins asks the daemon to replace
   // assets, rather than starting both background engines in the same window.
-  const astra = Boolean(G.__cxAstraDock && G.__cxAstraSkin);
-  const panel = astra ? G.__cxAstraDock.makePanel() : null;
+  const astra = Boolean(G.__cxAstraSkin);
+  const panel = astra ? G.__cxAstraDock?.makePanel() : null;
   let cfg = Object.assign({
     workspaceSkin: 'classic', astraMission: 'on', astraOrbit: 'on', astraIntensity: 'normal', astraFps: '30', astraPalette:'original', astraGlass:'solid',
-    astraAlerts:'app',
+    astraAlerts:'app', astraCapsule:'on', astraFocus:'on', astraDrafts:'off', astraReading:'on', astraImages:'on',
     language: 'auto',
     palette: 'obsidian',
     lightPreset: 'crystal',
@@ -487,7 +487,7 @@
   let lastRippleMode = cfg.rippleMode === 'off' ? 'on' : cfg.rippleMode;
 
   const emptyTelemetry = {
-    mission: null, turnState:null, usage:null, threadId: null, quotaTimestamp: null, timestamp: null,
+    mission: null, capsule:null, turnState:null, usage:null, threadId: null, quotaTimestamp: null, timestamp: null,
     sessionTotalTokens: null, reasoningTokens: null, primaryResetsAt: null, secondaryResetsAt: null,
     available: false,
     streaming: false,
@@ -506,7 +506,7 @@
   let telemetry = { ...emptyTelemetry, ...G.__CODEX_PRISM_INIT_TELEMETRY__ };
   delete G.__CODEX_PRISM_INIT_TELEMETRY__;
   function publicTelemetry() {
-    const { mission, turnState, windowBoard, ...metrics } = telemetry;
+    const { mission, turnState, windowBoard, capsule, ...metrics } = telemetry;
     return metrics;
   }
   let projectRevision = 0;
@@ -556,9 +556,12 @@
   }
 
   function isEffectiveDark() {
+    return astra && G.AstraStudio ? G.AstraStudio.dark(cfg,baseDark()) : baseDark();
+  }
+  function baseDark() {
     if (cfg.themeOverride === 'dark') return true;
     if (cfg.themeOverride === 'light') return false;
-    const dt = document.documentElement.getAttribute('data-theme');
+    const dt = themeForced ? hostTheme : document.documentElement.getAttribute('data-theme');
     if (dt === 'dark') return true;
     if (dt === 'light') return false;
     return Boolean(systemTheme?.matches);
@@ -582,11 +585,12 @@
     if (themeRoot.getAttribute('data-cx-prism-astra') !== phase) themeRoot.setAttribute('data-cx-prism-astra', phase);
     const animate = !isPaused() && cfg.astraOrbit === 'on' && cfg.motionLevel !== 'off' && cfg.performanceMode !== 'performance';
     hostEl.toggleAttribute('data-still', !animate);
-    G.__cxAstraSkin.sync(phase, animate, cfg);
+    G.__cxAstraSkin.sync(G.AstraStudio?.phase(cfg,baseDark()) || phase, animate, cfg);
   }
 
   function refreshTheme() {
-    syncHostTheme(cfg.themeOverride === 'auto' ? null : cfg.themeOverride);
+    const fixed=astra && ((cfg.astraPhase && cfg.astraPhase!=='auto') || (cfg.astraSchedule==='on' && cfg.astraDayHour!==cfg.astraNightHour));
+    syncHostTheme(fixed ? (isEffectiveDark()?'dark':'light') : cfg.themeOverride === 'auto' ? null : cfg.themeOverride);
     themeRoot.setAttribute('data-cx-prism-theme', isEffectiveDark() ? 'dark' : 'light');
     if (astra) syncAstra();
     else syncHudThemeVars();
@@ -654,7 +658,7 @@
   studioBtn.appendChild(mkPrismSvg());
   const tokMain = el('span', 'tok-main', '—');
   const inlineCache = el('span', 'inline-cache');
-  const meter = astra ? G.__cxAstraDock.makeMeter(vialBox) : null;
+  const meter = astra ? G.__cxAstraMeter?.makeMeter(vialBox) : null;
   if (!meter) vialBox.append(tokMain, inlineCache);
   const usageStatus = el('div', 'sub-row');
   const quotasBox = el('div', 'quotas');
@@ -739,6 +743,67 @@
   const work = astra ? G.__cxWorkbench?.create({shadow, capsule, get:()=>telemetry, config:()=>cfg,
     lang:resolveLang, select:selectedThread, patch:applyConfigPatch, editor:()=>composerRoot,
     dismiss:()=>{toggleDrawer(false);toggleUsage(false);}}) : null;
+  // This entry point lives outside the optional deck so it can re-enable it.
+  function modulePage(container) {
+    const zh=resolveLang()==='zh-CN', tr=(a,b)=>zh?a:b;
+    const writable=typeof G.__codexPrismRpc==='function';
+    const list=el('div','ax-switches'), style=el('style');
+    style.textContent=`.ax-switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:8px;margin-block:12px}
+      .ax-switches label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:6px 12px;border:1px solid var(--ax-sideBorder);border-radius:8px;cursor:pointer;font-size:13px;background:var(--ax-elev);color:var(--ax-ink)}
+      .ax-switches input{cursor:pointer;width:17px;height:17px;accent-color:var(--ax-accentStrong);flex-shrink:0}
+      .ax-switches label[aria-disabled=true]{opacity:.63;cursor:default}
+      .ax-modules .ax-module-note{font:400 12px/1.6 var(--ax-label);color:var(--ax-ink2);overflow-wrap:anywhere}
+      .ax-modules .ax-module-save{padding:8px 18px;border:1px solid var(--ax-sideBorder);border-radius:8px;cursor:pointer;color:var(--ax-rowActiveInk);background:var(--ax-rowActiveBg)}
+      .ax-modules .ax-module-save:disabled{opacity:.6;cursor:default}`;
+    const rows=[['astraMission','任务进度','Tasks'],['astraCapsule','回合监控','Monitor'],['astraOrbit','动态背景','Motion sky'],
+      ['vialModule','上下文仪表','Context meter'],['smoothCaret','平滑光标','Smooth caret'],['astraFocus','焦点保护','Focus guard'],
+      ['astraReading','代码与差异','Code & diff'],['astraImages','图片标注','Image markup'],['astraDrafts','本窗草稿','Draft capture'],
+      ['astraDeck','工作台 · Alt+J','Flight deck · Alt+J'],['astraLibrary','收藏','Library',1],['astraOutline','目录','Outline',1],
+      ['astraPrompts','模板','Prompts',1],['astraUsage','用量历史','Usage history',1],['astraOrganizer','定位与排序','Find & sort',1],['astraFleet','窗口与提醒','Windows & alerts',1]];
+    const save=el('button','ax-module-save',tr('应用模块','Apply modules'));save.type='button';
+    const controls=new Map(), changes={};
+    function refresh(){
+      for(const [key,,,child] of rows){
+        const input=controls.get(key);
+        input.disabled=!writable || !!(child&&!controls.get('astraDeck').checked);
+        input.parentNode.setAttribute('aria-disabled',String(input.disabled));
+      }
+      save.disabled=!writable || !Object.keys(changes).length;
+    }
+    for(const [key,cn,en] of rows){
+      const label=el('label',null,tr(cn,en)), input=el('input');input.type='checkbox';input.dataset.module=key;
+      input.checked=cfg[key]!=='off';controls.set(key,input);label.append(input);list.append(label);
+      input.addEventListener('change',()=>{
+        if(input.checked===(cfg[key]!=='off'))delete changes[key];else changes[key]=input.checked?'on':'off';
+        refresh();
+      });
+    }
+    refresh();
+    const note=el('p','ax-module-note',writable?tr('仅加载已启用的模块。关闭工作台会暂停其子项，保留选择；窗口提醒还需任务进度。应用时各窗口会重新挂载，请先保存未提交的模板和标注。','Only enabled modules load. Deck children retain their settings; alerts require Tasks. Save templates and markup before windows remount.'):tr('单次挂载无法切换模块，请启动常驻服务。','Start the daemon to change modules.'));
+    const warning=el('p','ax-module-note',tr('草稿默认关闭。启用会在本窗明文暂存从空白开始的输入，可能跨账号或重载保留，2 小时失效。勿填写密钥。关闭后清空。','Drafts store plain text from an empty editor in this window for up to 2 hours, possibly across accounts or reloads. No secrets. Off clears drafts.'));
+    save.addEventListener('click',()=>{
+      if(!writable || !Object.keys(changes).length)return;
+      save.disabled=true;sendRpc({action:'updateConfig',patch:{...changes}});
+      note.textContent=tr('已请求切换。若面板没有刷新，请检查常驻服务并重试。','Change requested. If this panel does not refresh, check the daemon and retry.');
+      setTimeout(()=>{if(container.isConnected)refresh();},2500);
+    });
+    container.append(style,note,list,warning,save);
+  }
+  const studio=astra ? G.AstraStudio?.create({shadow,config:()=>cfg,patch:applyConfigPatch,lang:resolveLang,
+    baseDark,modules:modulePage,startup:typeof prismStartup==='undefined'||prismStartup,
+    dismiss:()=>{work?.close();toggleDrawer(false);toggleUsage(false);},
+    resync:()=>{if(!destroyed){refreshTheme();queueLayout();}}}) : null;
+  const extras = [];
+  function startExtras(){
+    if(!astra)return;
+    for(const module of [G.AstraCapsule,G.AstraFlow]){
+      try {
+        const feature=module?.mount({config:cfg,telemetry,shadow,capsule,lang:resolveLang,select:selectedThread,
+          editor:()=>composerRoot?.querySelector('.ProseMirror[contenteditable="true"]')});
+        if(feature)extras.push(feature);
+      } catch { /* Optional controls must not break the host. */ }
+    }
+  }
   function syncHudThemeVars() {
     const dark = isEffectiveDark();
     const accMap = {
@@ -823,6 +888,7 @@
     vialBox.setAttribute('aria-label', vialBox.title);
     meter?.render(telemetry, language, fmtTokens, hasContext ? 100 * remaining / limit : null, hitRate);
     panel?.sync(composerRoot, telemetry, language, cfg.astraMission);
+    for(const feature of extras)try{feature.update({config:cfg,telemetry});}catch{}
 
     tokenDetails.hidden = tokenSnapshot.hidden = !telemetry.available;
     tokenDetails.replaceChildren();
@@ -1079,10 +1145,14 @@
       if (broadcast) sendRpc({ action: 'updateConfig', patch });
       return;
     }
+    if (broadcast && astra && patch.themeOverride && !patch.astraPhase) {
+      patch={...patch,astraPhase:'auto',astraSchedule:'off'};
+    }
     const previousLanguage = resolveLang();
     cfg = Object.assign({}, cfg, patch);
     if (cfg.astraMission === 'off') { telemetry.mission = telemetry.turnState = null; work?.board([]); }
     work?.refresh();
+    studio?.refresh();
     if (cfg.rippleMode !== 'off') lastRippleMode = cfg.rippleMode;
     syncRootAttributes();
     refreshTheme();
@@ -1125,9 +1195,14 @@
     closeBtn.style.fontSize = '15px';
     closeBtn.addEventListener('click', () => toggleDrawer(false));
     head.appendChild(hLeft);
+    if (studio) {
+      const launch=el('button','act-btn','Studio');
+      launch.type='button';launch.title=zh?'孤星控制中心 · Alt+Shift+P':'Ad Astra Studio · Alt+Shift+P';
+      launch.setAttribute('aria-label',launch.title);launch.addEventListener('click',()=>studio.open());head.append(launch);
+    }
     if (work) {
       const launch=el('button','act-btn',zh?'工作台 · Alt+J':'Deck · Alt+J');
-      launch.type='button';launch.addEventListener('click',()=>work.open('style'));head.append(launch);
+      launch.type='button';launch.dataset.openDeck='';launch.addEventListener('click',()=>work.open('style'));head.append(launch);
     }
     head.appendChild(closeBtn);
     backgroundSwitchLabel.textContent = tr.backgroundEffects;
@@ -1217,7 +1292,7 @@
     resetB.type = 'button';
     resetB.addEventListener('click', () => {
       if (astra) {
-        applyConfigPatch({ astraOrbit: 'on', astraIntensity: 'normal', astraFps: '30', astraPalette:'original', astraGlass:'solid', astraMission: typeof G.__codexPrismRpc === 'function' ? 'on' : cfg.astraMission,
+        applyConfigPatch({ astraPhase:'auto',astraSchedule:'off',astraFont:'astra',astraDensity:'normal',astraIntro:'off',astraPath:'orbit',astraSpeed:100,astraStars:100,astraDay:'lunar',astraNight:'starfield',astraDayHour:7,astraNightHour:19,astraOrbit: 'on', astraIntensity: 'normal', astraFps: '30', astraPalette:'original', astraGlass:'solid', astraMission: typeof G.__codexPrismRpc === 'function' ? 'on' : cfg.astraMission,
           language: 'auto', themeOverride: 'auto',
           opticalGlass: 'on', motionLevel: 'ultra', streamFeather: 'on', vialModule: 'on',
           smoothCaret: 'on', performanceMode: 'balanced' });
@@ -1248,7 +1323,7 @@
       zh ? ' 视觉参考 · GPL-3.0-only · 非官方' : ' visuals · GPL-3.0-only · Unofficial');
     const legal = el('details');
     legal.append(el('summary','',zh?'来源与许可 · 无担保':'Credits & licenses · No warranty'),
-      el('div','',zh ? '可按 GPLv3 再分发。2026-12-28 修改。详见 LICENSE、NOTICE、CREDITS.md。' : 'Redistribution under GPLv3. Modified 2026-12-28. See LICENSE, NOTICE and CREDITS.md.'),
+      el('div','',zh ? '可按 GPLv3 再分发。2026-12-29 修改。详见 LICENSE、NOTICE、CREDITS.md。' : 'Redistribution under GPLv3. Modified 2026-12-29. See LICENSE, NOTICE and CREDITS.md.'),
       el('div','','MIT · 0DNANCY · AG Pulse · 月上寒 / LLYSH-HANNARI · Antigravity Chinese Localization Contributors · chimney / Deepy · Apollyonin'),
       el('div','','OFL 1.1 · JetBrains Mono · Saira · Tektur / Fontsource'));
     credits.append(legal);
@@ -1762,11 +1837,20 @@
     wakeVial();
   }
 
+  // The editor may stop propagation before the window bubble listener. Only
+  // claim the exact deck accelerator; do not consume ordinary input or AltGr.
+  const onDeckKey = (e) => {
+    const key=e.shiftKey?'P':'J';
+    if ((e.shiftKey ? !studio : !work || studio?.isOpen()) || destroyed || !e.altKey || e.ctrlKey || e.metaKey ||
+        e.isComposing || e.keyCode === 229 || e.getModifierState?.('AltGraph') ||
+        (e.code !== 'Key'+key && String(e.key).toUpperCase() !== key)) return;
+    if (!hostEl.isConnected || hostEl.closest('[inert],[aria-hidden="true"]') || document.querySelector('dialog:modal')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) { if(e.shiftKey) studio.isOpen()?studio.close():studio.open(); else work.toggle(); }
+  };
   const onKeyDown = (e) => {
-    if (e.defaultPrevented || e.isComposing) return;
-    if (work && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && String(e.key).toLowerCase()==='j') {
-      e.preventDefault(); work.toggle(); return;
-    }
+    if (e.defaultPrevented || e.isComposing || studio?.isOpen()) return;
     if (e.key === 'Escape' && e.target === hostEl && (drawerOpen || usage.matches(':popover-open'))) {
       e.preventDefault();
       if (drawerOpen) toggleDrawer(false);
@@ -1794,6 +1878,7 @@
     if (usage.matches(':popover-open')) positionPopup(usage);
   };
   document.addEventListener('pointerdown', onOutsidePointer, true);
+  if (work || studio) G.addEventListener('keydown', onDeckKey, true);
   G.addEventListener('keydown', onKeyDown);
   G.addEventListener('resize', onWinResize, { passive: true });
 
@@ -1974,6 +2059,9 @@
   caretCtl?.queue(false, false, true);
   wakeVial();
 
+  startExtras();
+  studio?.refresh();
+
   // Only a daemon-owned mount has a lease. Do not leave stale task or quota
   // displays indefinitely after the tray process or its CDP connection dies.
   let leaseTimer, leaseUntil = 0;
@@ -2012,7 +2100,7 @@
   G.__codexPrism = {
     reconcileLayout,
     keepAlive,
-    version: '10.2.0',
+    version: '1.0.0',
     getConfig: () => Object.assign({}, cfg),
     isStudioOpen: () => drawerOpen,
     getTelemetry: publicTelemetry,
@@ -2069,11 +2157,20 @@
       return true;
     },
     openStudio() { toggleDrawer(true); },
+    openAstraStudio(page) { studio?.open(page); },
+    activePanel(){
+      if(studio?.isOpen())return {studio:studio.currentPage()};
+      const deck=work?.currentPage();return deck ? {deck} : null;
+    },
+    restorePanel(page){
+      if(page.studio)studio?.open(page.studio);
+      else if(page.deck)work?.open(page.deck);
+    },
     triggerMascotDemo(kind = 'theater') { mascotStage?.triggerDemo?.(kind); },
     pulseRipple(strength = 1.2) { rippleCtl?.pulse(strength); },
     getDebugState() {
       return {
-        version: '10.2.0',
+        version: '1.0.0',
         mounted: !destroyed && Boolean(document.getElementById(HOST_ID)),
         styleMounted: Boolean(document.getElementById(STYLE_ID)),
         effectiveDark: isEffectiveDark(),
@@ -2099,9 +2196,12 @@
       for (const type of ['popstate', 'hashchange']) G.removeEventListener(type, syncThread);
       for (const type of ['focus', 'blur']) G.removeEventListener(type, syncFocus);
       document.removeEventListener('visibilitychange', syncFocus);
+      if (work || studio) G.removeEventListener('keydown', onDeckKey, true);
       G.removeEventListener('keydown', onKeyDown);
       G.removeEventListener('resize', onWinResize);
       document.removeEventListener('pointerdown', onOutsidePointer, true);
+      for(const feature of extras.splice(0))try{feature.destroy();}catch{}
+      studio?.destroy();
       work?.destroy();
       panel?.clear();
       G.__cxAstraSkin?.teardown();
@@ -2141,7 +2241,7 @@
         '__CODEX_PRISM_INIT_CONFIG__', '__CODEX_PRISM_INIT_TELEMETRY__',
         '__cxMotionEngine', '__agMotionEngine', '__cxVialCore', '__agVialCore',
         '__cxRippleCore', '__agCsRippleCore', '__cxRippleHost', '__cxSmoothCaret', '__agPrismSmoothCaret',
-        '__cxAstraDock', '__cxAstraSkin', '__cxWorkbench', 'AstraUsage', '__cxDualMascotRig', '__agDualMascotRig', '__agPrismMascotArt',
+        'AstraStudio','__cxAstraMeter','__cxAstraDock', '__cxAstraSkin', '__cxWorkbench', 'AstraUsage', 'AstraCapsule', 'AstraFlow', 'AstraOrganizer', '__cxDualMascotRig', '__agDualMascotRig', '__agPrismMascotArt',
       ]) {
         try { delete G[key]; } catch {}
       }

@@ -53,11 +53,13 @@ test('Unchanged assets avoid payload reads; remove unbinds and cleans even a par
   const a=loadRuntimeAssets();const orig=fs.readFileSync;
   const reads=t.mock.method(fs,'readFileSync',(...args)=>orig(...args));
   assert.equal(loadRuntimeAssets(),a);assert.equal(reads.mock.callCount(),0);reads.mock.restore();
-  mockDiscovery(t);const events=[];const context={__cxVialCore:{},__codexPrismRpc(){},document:{getElementById:()=>null,querySelectorAll:selector=>selector==='*'?[{getAttributeNames:()=>['data-cx-prism','data-cx-prism-win-blur','data-host'],removeAttribute:x=>events.push(x)}]:[{remove:()=>events.push(selector)}]}};
+  mockDiscovery(t);const events=[];const context={URL,location:{href:page.url},__cxVialCore:{},__codexPrismRpc(){},document:{getElementById:()=>null,querySelectorAll:selector=>selector==='*'?[{getAttributeNames:()=>['data-cx-prism','data-cx-prism-win-blur','data-host'],removeAttribute:x=>events.push(x)}]:[{remove:()=>events.push(selector)}]}};
   t.mock.method(CdpSession,'connect',async()=>({send:async(method,o)=>events.push([method,o.name]),evaluate:async expr=>vm.runInNewContext(expr,context),close(){}}));
   assert.equal((await removeOnce({port:9321})).removed,1);assert.deepEqual(events[0],['Runtime.removeBinding',RPC_BINDING_NAME]);
   assert.ok(events.includes('data-cx-prism-win-blur'));assert.ok(!events.includes('data-host'));assert.ok(!context.__cxVialCore && !context.__codexPrismRpc);
   assert.ok(vm.runInNewContext(buildTeardownExpression(),context));
+  context.location.href='https://unrelated.invalid/';context.__cxVialCore={};
+  assert.equal((await removeOnce({port:9321})).ok,false);assert.ok(context.__cxVialCore);
 });
 test('One-shot injection retries navigation once, and never claims an unmounted window', async t=>{
   const d=dir(t); mockDiscovery(t);
@@ -102,6 +104,26 @@ test('R9: two simulated renderers receive only their own plan and one anonymous 
     }
   } finally {h.stop();}
 });
+test('R15: re-enabling the fleet before a second window opens keeps the board numbers unique',async t=>{
+  const d=dir(t),configPath=path.join(d,'config.json'),pages=[page],rows=[];
+  const set=fleet=>fs.writeFileSync(configPath,JSON.stringify({workspaceSkin:'astra',astraFleet:fleet,pollIntervalMs:15000}));
+  set('on');mockDiscovery(t,pages);let inspected=0;
+  const id='0193c332-a245-7000-8000-000000000001';
+  t.mock.method(CdpSession,'connect',async()=>({closed:false,send:async()=>{},on(){},close(){this.closed=true},async evaluate(expr){
+    if(expr.startsWith('/*prism:inspect*/')){inspected++;return {code:'READY',id,healthy:true};}
+    if(!expr.includes('?.updateTelemetry?.'))return true;
+    return vm.runInNewContext(expr,fixture(id,{__codexPrism:{updateTelemetry:x=>{if(x.windowBoard)rows.push(x.windowBoard);return true;}}}));
+  }}));
+  const h=startDaemon({configPath,sessionsDir:path.join(d,'sessions'),resident:true,autoLaunch:false,port:9321,log(){}});
+  async function check(pred){h.bridgeAppeared();for(let i=0;i<200&&!pred();i++)await new Promise(r=>setTimeout(r,10));assert(pred());}
+  try{
+    await check(()=>rows.length===1);set('off');await check(()=>inspected===2);
+    set('on');await check(()=>rows.length===2);
+    pages.push({...page,id:'A2',webSocketDebuggerUrl:page.webSocketDebuggerUrl.replace(/A1$/,'A2')});
+    await check(()=>rows.at(-1)?.length===2);
+    assert.equal(new Set(rows.at(-1).map(r=>r.number)).size,2);
+  }finally{h.stop();}
+});
 test('Simulated CDP: retry on switch, fast refresh, avoid resending unchanged overview',async t=>{
   const d=dir(t);const fetch=mockDiscovery(t);const changes=[];
   const ids=['0193c332-a245-7000-8000-000000000001','0193c332-a245-7000-8000-000000000002'];
@@ -119,6 +141,17 @@ test('Simulated CDP: retry on switch, fast refresh, avoid resending unchanged ov
   try {
     await wait(1);assert.equal(changes[0].threadId,ids[1]);assert.ok('projects' in changes[0]);
     active=ids[0];notify({name:RPC_BINDING_NAME,payload:JSON.stringify({action:'threadChanged'})});
-    await wait(2);assert.equal(changes[1].threadId,ids[0]);assert.ok(!('projects' in changes[1]));assert.equal(fetch.mock.callCount(),2);
+    await wait(2);assert.equal(changes[1].threadId,ids[0]);
+    // The initial directory walk is deliberately asynchronous. null -> [] is
+    // a real update (loading -> empty), not a duplicate. Demand a subsequent
+    // unchanged delta in either case, without waiting for the next poll.
+    if ('projects' in changes[1]) {
+      assert.equal(changes[0].projects,null);
+      assert.ok(Array.isArray(changes[1].projects));assert.equal(changes[1].projects.length,0);
+      active=ids[1];notify({name:RPC_BINDING_NAME,payload:JSON.stringify({action:'threadChanged'})});
+      await wait(3);assert.equal(changes[2].threadId,ids[1]);
+      assert.ok(!('projects' in changes[2]));
+    }
+    assert.equal(fetch.mock.callCount(),2);
   } finally {h.stop();}
 });

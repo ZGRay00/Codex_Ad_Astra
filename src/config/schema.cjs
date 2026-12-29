@@ -1,16 +1,41 @@
-/* Modified 2026-12-28 for Astra R10.1 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
+/* Modified 2026-12-29 for Astra R15 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
 'use strict';
 
 // Single Source of Truth (SSOT) configuration schema for Codex Prism (L0 pure module).
 
+const phases = Object.freeze(['lunar', 'starfield', 'rhine', 'stasis', 'monochrome', 'cathode']);
 const SCHEMA = Object.freeze({
   workspaceSkin: { type: 'enum', values: ['classic', 'astra'], default: 'classic' },
+  astraPhase: { type: 'enum', values: ['auto', ...phases], default: 'auto' },
+  astraSchedule: { type: 'enum', values: ['off', 'on'], default: 'off' },
+  astraDay: { type: 'enum', values: phases, default: 'lunar' },
+  astraNight: { type: 'enum', values: phases, default: 'starfield' },
+  astraDayHour: { type: 'int', min: 0, max: 23, default: 7 },
+  astraNightHour: { type: 'int', min: 0, max: 23, default: 19 },
+  astraFont: { type: 'enum', values: ['astra', 'system', 'serif'], default: 'astra' },
+  astraDensity: { type: 'enum', values: ['normal', 'compact', 'relaxed'], default: 'normal' },
+  astraIntro: { type: 'enum', values: ['off', 'on'], default: 'off' },
+  astraPath: { type: 'enum', values: ['orbit', 'wave', 'drift'], default: 'orbit' },
+  astraSpeed: { type: 'int', min: 25, max: 200, default: 100 },
+  astraStars: { type: 'int', min: 0, max: 200, default: 100 },
+  astraDeck: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraLibrary: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraOutline: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraPrompts: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraFleet: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraOrganizer: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraUsage: { type: 'enum', values: ['on','off'], default: 'on' },
   astraMission: { type: 'enum', values: ['on', 'off'], default: 'on' },
   astraOrbit: { type: 'enum', values: ['on', 'off'], default: 'on' },
   astraIntensity: { type: 'enum', values: ['soft', 'normal', 'vivid'], default: 'normal' },
   astraFps: { type: 'enum', values: ['15', '30', '60'], default: '30' },
   astraPalette: { type: 'enum', values: ['original', 'tide', 'amber'], default: 'original' },
   astraGlass: { type: 'enum', values: ['solid', 'soft', 'clear'], default: 'solid' },
+  astraCapsule: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraFocus: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraDrafts: { type: 'enum', values: ['on','off'], default: 'off' },
+  astraReading: { type: 'enum', values: ['on','off'], default: 'on' },
+  astraImages: { type: 'enum', values: ['on','off'], default: 'on' },
   astraAlerts: { type: 'enum', values: ['off','app','system'], default: 'app' },
   language: { type: 'enum', values: ['auto', 'zh-CN', 'en'], default: 'auto' },
   palette: { type: 'enum', values: ['obsidian', 'warm', 'host'], default: 'obsidian' },
@@ -49,7 +74,7 @@ function sanitizeConfig(raw) {
     if (spec.type === 'enum') {
       out[k] = typeof val === 'string' && spec.values.includes(val) ? val : spec.default;
     } else if (spec.type === 'int') {
-      const n = Number(val);
+      const n = typeof val === 'number' || (typeof val === 'string' && val.trim()) ? Number(val) : NaN;
       out[k] = Number.isFinite(n)
         ? Math.min(spec.max, Math.max(spec.min, Math.round(n)))
         : spec.default;

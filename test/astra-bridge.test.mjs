@@ -59,7 +59,7 @@ test('synthetic rollout → daemon: suppress classic, switch skin, off/on replay
     if(expr.startsWith('/*prism:inspect*/'))return {code:'READY',id,healthy:!!expectedHealth&&expr.includes(expectedHealth)};
     if(expr.includes('globalThis.__CODEX_PRISM_INIT_CONFIG__ = ')){
       const astra=expr.includes('data:font/woff2;base64,');
-      expectedHealth=buildHealthCheckExpression(loadRuntimeAssets({workspaceSkin:astra?'astra':'classic'}).hash);
+      expectedHealth=buildHealthCheckExpression(loadRuntimeAssets(JSON.parse(fs.readFileSync(configPath))).hash);
       mounts.push([astra,expr.includes(step)]);return {mounted:true,styleMounted:true};
     }
     if(expr.includes('?.updateTelemetry?.')){
@@ -75,10 +75,10 @@ test('synthetic rollout → daemon: suppress classic, switch skin, off/on replay
     assert.equal((await removeOnce({configPath,port:9321})).reason,'DAEMON_LOCK_PRESENT');
     await wait(()=>mounts.length===1);assert.deepEqual(mounts[0],[false,false]);
     patch({workspaceSkin:'astra'});await wait(()=>mounts.length===2);assert.deepEqual(mounts[1],[true,true]);
-    patch({astraMission:'off'});await wait(()=>deltas.length===1);assert.equal(deltas[0].mission,null);
-    patch({astraMission:'on'});await wait(()=>deltas.length===2);assert.equal(deltas[1].mission.plan[0].step,step);
-    patch({astraMission:'off'});patch({astraMission:'on'});await wait(()=>deltas.length>=3);assert.equal(deltas.at(-1).mission.plan[0].step,step);
-    patch({workspaceSkin:'classic'});await wait(()=>mounts.length===3);assert.deepEqual(mounts[2],[false,false]);
+    patch({astraMission:'off'});await wait(()=>mounts.length===3);assert.deepEqual(mounts[2],[true,false]);
+    patch({astraMission:'on'});await wait(()=>mounts.length===4);assert.deepEqual(mounts[3],[true,true]);
+    patch({astraMission:'off'});patch({astraMission:'on'});await wait(()=>deltas.some(x=>x.mission?.plan?.[0]?.step===step));assert(deltas.every(x=>!x.mission||x.mission.plan[0].step===step));
+    patch({workspaceSkin:'classic'});await wait(()=>mounts.length===5);assert.deepEqual(mounts[4],[false,false]);
     assert(!JSON.stringify(logs).includes(step));assert(!fs.readFileSync(configPath,'utf8').includes(step));
   } finally { daemon.stop(); }
 });

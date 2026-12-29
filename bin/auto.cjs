@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const {spawnSync, spawn} = require('node:child_process');
 const {available} = require('../src/daemon/ownership.cjs');
 const {getDefaultConfig} = require('../src/config/schema.cjs');
+const linksGuard=require('./shortcut-guard.cjs');
 const root = path.resolve(__dirname, '..');
 const family = 'OpenAI.Codex_2p2nqsd0c76g0';
 const stat = p => fs.lstatSync(p, {throwIfNoEntry:false});
@@ -87,6 +88,10 @@ function windows() {
     throw Error('监视器未就绪或未退出；请检查另一个版本、Node 安装和服务锁。');
   };
   return {links,official,
+    readLink(link){
+      return JSON.parse(shell(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:PRISM_LINK);
+        @{target=$s.TargetPath;args=$s.Arguments;dir=$s.WorkingDirectory;description=$s.Description;icon=($s.IconLocation -replace ',\\s*0$','')}|ConvertTo-Json -Compress`,{PRISM_LINK:link}));
+    },
     build(dir,exe) {
       check(process.arch==='x64' && Number(process.versions.node.split('.')[0])>=24,'需要标准安装的 Node.js 24 x64');
       const output=compile(dir,packageDir());
@@ -100,17 +105,32 @@ function windows() {
       });
       return [output,...entries];
     },
-    active:exe=>run(exe,'--status')===0,
+    active:exe=>run(exe,'--worker-status')===0,
+    guard:exe=>run(exe,'--guard-status')===0,
     async stop(exe) {
       const rc=run(exe,'--stop');check(rc===0||rc===3,'无法停止当前目录的监视器');
-      if(rc===0)await wait(()=>run(exe,'--status')===3 && !stat(path.join(root,'.daemon.pid')));
+      if(rc===0)await wait(()=>run(exe,'--status')===3 && !livePid(root));
+      const pid=path.join(root,'.daemon.pid');
+      if(stat(pid))check(regular(pid) && run(exe,'--retire-stale')===0 && !stat(pid),'服务锁仍在使用或无法确认归属，未继续移除。');
     },
     async start(exe) {
-      const child=spawn(exe,['--watch'],{cwd:root,detached:true,windowsHide:true,stdio:'ignore'});
+      const child=spawn(exe,['--start'],{cwd:root,detached:true,windowsHide:true,stdio:'ignore'});
       await new Promise((ok,fail)=>{child.once('spawn',ok);child.once('error',fail);});child.unref();
-      await wait(()=>run(exe,'--status')===0 && livePid(root));
+      await wait(()=>run(exe,'--worker-status')===0 && run(exe,'--guard-status')===0 && livePid(root));
     }
   };
+}
+function diagnostics(base) {
+  const events=[];
+  for(const [file,code] of [['recovery',/^(?:RETRY_[1-3]|LIMIT|BLOCKED)_-?\d{1,10}$/],['node-exit',/^NODE_EXIT_-?\d{1,10}$/]]){
+    const target=path.join(base,'.prism-auto.'+file);
+    try {
+      if(!regular(target)||stat(target).size>80)continue;
+      const record=fs.readFileSync(target,'utf8'),[at,value]=record.split(' ');
+      if(record===`${at} ${value}`&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(at)&&Number.isFinite(Date.parse(at))&&code.test(value))events.push(record);
+    } catch {}
+  }
+  return events;
 }
 function livePid(base) {
   try {const pid=Number(fs.readFileSync(path.join(base,'.daemon.pid'),'utf8'));
@@ -157,7 +177,7 @@ function installer(base,os) {
     try {
       const staged=os.build(tmp,exe);
       check(staged.length===4 && staged.every(p=>path.dirname(p)===tmp && regular(p)),'构建失败');
-      const state={version:1,root:base,links:os.links,prior,hashes:staged.map(digest)};
+      const state={version:1,root:base,links:os.links,prior,hashes:staged.map(digest),...linksGuard.snapshot(staged)};
       available(config);
       const record=path.join(tmp,'record');fs.writeFileSync(record,JSON.stringify(state),{flag:'wx'});
       fs.copyFileSync(record,marker,fs.constants.COPYFILE_EXCL);recorded=true;
@@ -189,7 +209,7 @@ function installer(base,os) {
     if(action==='status') {
       if(!stat(marker))return {installed:false};
       const state=read(), valid=targets.map((p,i)=>matches(p,state.hashes[i]));
-      return {installed:true,valid,monitor:valid[0]&&os.active(exe),daemon:livePid(base),officialStartup:os.official()};
+      return {installed:true,valid,monitor:valid[0]&&os.active(exe),guard:valid[0]&&os.guard?.(exe)===true,events:diagnostics(base),daemon:livePid(base),officialStartup:os.official(),entries:valid[0]?linksGuard.control(base,os.links,state,os.readLink):null};
     }
     fs.writeFileSync(lock,String(process.pid),{flag:'wx'});
     try {
@@ -197,6 +217,13 @@ function installer(base,os) {
       if(action==='install')return await install();
       if(action==='uninstall')return await remove();
       const state=read();check(matches(exe,state.hashes[0]),'启动器已变化');
+      if(action==='repair')return linksGuard.control(base,os.links,state,os.readLink,true);
+      if(action==='native'){
+        await os.stop(exe);
+        const result=await require('../src/daemon/service.cjs').removeOnce();
+        if(!result.ok && result.reason!=='NO_BRIDGE')throw Error('服务已暂停；未确认全部窗口已恢复，请检查服务锁和窗口状态');
+        return result.ok?'已移除界面。再次点击受管入口或登录将恢复。调试端口需完全退出 Codex 才关闭。':'服务已暂停，当前无可验证的桥接。';
+      }
       if(action==='pause')return await os.stop(exe);
       if(action==='resume')return await os.start(exe);
       throw Error('无效操作');
@@ -206,14 +233,42 @@ function installer(base,os) {
 async function main(action) {
   check(process.platform==='win32' && /^[a-z]:\\/i.test(root),'请从可写的 Windows 本机目录运行');
   if(action==='install'||action==='uninstall') {
-    console.log(action==='install' ? '仅当前用户：编译本地启动器，创建登录监视、桌面与开始菜单入口。若官方登录项已启用，将关闭它并记录原值。\n点击新入口将开启本机调试端口，同机进程可能读取或控制窗口。仅在可信电脑使用。' : '撤销监视器、未改动的入口及本次变更的登录项。保留个人配置，不退出 Codex。');
+    console.log(action==='install' ? '仅当前用户：编译本地启动器，在当前登录会话运行备用监听、监视器和 Node。监视器异常退出时 5 分钟内最多恢复 3 次，可在菜单暂停。创建登录监视、桌面与开始菜单入口。自动恢复缺失的受管入口，修正可识别的启动参数错误。若官方登录项已启用，将关闭它并记录原值。\n点击新入口将开启本机调试端口，同机进程可能读取或控制窗口。仅在可信电脑使用。' : '撤销监视器、未改动的入口及本次变更的登录项。保留个人配置，不退出 Codex。');
     const input=require('node:readline/promises').createInterface({input:process.stdin,output:process.stdout});
     try {if((await input.question('确认继续？[y/N] ')).trim().toLowerCase()!=='y')return;}
     finally {input.close();}
   }
-  const result=await installer(root,windows())(action);
+  const host=windows();
+  if(action==='known-folders')return process.stdout.write(JSON.stringify(host.links));
+  const result=await installer(root,host)(action);
+  if(action==='status'&&result.installed){
+    const {discoverActiveBridge}=require('../src/cdp/discovery.cjs');
+    const {CdpSession}=require('../src/cdp/transport.cjs');
+    const {loadRuntimeAssets}=require('../src/daemon/bundle.cjs');
+    const {inspectExpression}=require('../src/compat/guard.cjs');
+    const assets=loadRuntimeAssets(require('../src/config/store.cjs').readConfig());
+    const bridge=await discoverActiveBridge();
+    console.log('监视器：'+(result.monitor?'在线':'未启动')+'  服务进程：'+(result.daemon?'存在':'未确认'));
+    console.log('备用监听：'+(result.guard?'在线':'未确认'));
+    for(const item of result.events)console.log('上次事件（非当前状态）：'+item);
+    let pulse='';try{pulse=fs.readFileSync(path.join(root,'.prism-auto.status'),'utf8');}catch{}
+    const [at,code]=pulse.split(' '),age=Date.now()-Date.parse(at);
+    console.log('心跳：'+(result.monitor && age>=0 && age<65000 && /^[A-Z_0-9]+$/.test(code)?code:'无近期记录'));
+    console.log('登录 / 开始菜单 / 桌面：'+(result.entries?.join(' / ')||'启动器不匹配'));
+    if(result.officialStartup===2)console.warn('官方登录项已启用，可能抢先启动原生界面。');
+    if(!bridge)console.log('当前未发现可验证的桥接页面。未关闭或启动任何程序。');
+    else if(!bridge.pages.length)console.log('已连接调试桥，暂未发现可挂载窗口。');
+    else for(const [i,p] of bridge.pages.entries()){
+      let s,info='无法检查';
+      try{s=await CdpSession.connect(p.webSocketDebuggerUrl);const v=await s.evaluate(inspectExpression(assets,false,true));
+        info=v?.healthy?'当前主题已挂载':v?.code==='READY'?'结构就绪，未确认当前主题':'布局未就绪或不兼容';
+      }catch{}finally{s?.close();}
+      console.log(`窗口 ${i+1}：${info}`);
+    }
+    return;
+  }
   console.log(result || {install:'安装成功。请使用新建的 Codex 入口。若原生客户端已运行，请保存工作并正常退出后再打开。',
     uninstall:'已卸载。请手动取消旧固定项。完全退出 Codex 后调试端口才会关闭。',pause:'已暂停，下次点击或登录会恢复。',resume:'已恢复。'}[action]);
 }
 if(require.main===module)main(process.argv[2]||'status').catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={installer,compile,packageDir,icon,windows};
+module.exports={installer,compile,packageDir,icon,windows,diagnostics};

@@ -8,6 +8,11 @@
   const paletteAttr = 'data-cx-prism-astra-palette';
   const glassAttr = 'data-cx-prism-astra-glass';
   const motionAttr = 'data-cx-prism-astra-motion';
+  const phaseAttr = 'data-cx-prism-astra-phase';
+  const fontAttr = 'data-cx-prism-astra-font';
+  const densityAttr = 'data-cx-prism-astra-density';
+  const pathAttr = 'data-cx-prism-astra-path';
+  const phases = ['lunar', 'starfield', 'rhine', 'stasis', 'monochrome', 'cathode'];
 
   // Only closed-set values reach document attributes; no inline paints or
   // class mutations on host rows. Keep the rail themed between main mounts.
@@ -90,13 +95,13 @@
     svg(guides, 'path', { d: 'M57 49h46m5 0h9 M1393 791h-46m-5 0h-9', stroke: 'var(--ax-accent)', 'stroke-width': 2 });
     svg(dial, 'path', { d: 'M456 394a314 314 0 0 1 157-272 M1084 394a314 314 0 0 1-157 272', 'stroke-width': 1.6 });
 
-    const amber = svg(map, 'g', { transform: 'rotate(5.7 725 410)', stroke: 'var(--ax-ochre)' });
+    const amber = svg(map, 'g', { class: 'ax-track-guide', transform: 'rotate(5.7 725 410)', stroke: 'var(--ax-ochre)' });
     svg(amber, 'ellipse', { cx: 725, cy: 410, rx: 638, ry: 164, 'stroke-dasharray': '5 7', opacity: 0.28 });
     svg(amber, 'path', { d: 'M1363 410A638 164 0 0 1 1278 492', opacity: 0.5 });
     svg(amber, 'circle', { cx: 1278, cy: 492, r: 9, opacity: 0.35 });
     svg(amber, 'rect', { x: 1276, y: 490, width: 4, height: 4, fill: 'var(--ax-ochre)' });
 
-    const red = svg(map, 'g', { transform: 'rotate(-16.6 725 410)', stroke: 'var(--ax-accent)' });
+    const red = svg(map, 'g', { class: 'ax-track-guide', transform: 'rotate(-16.6 725 410)', stroke: 'var(--ax-accent)' });
     svg(red, 'ellipse', { cx: 725, cy: 410, rx: 578, ry: 129, opacity: 0.26 });
     svg(red, 'path', { d: 'M1168 327A578 129 0 0 1 1294.2 387.6', 'stroke-width': 1.6, opacity: 0.58 });
     svg(red, 'circle', { cx: 1294.2, cy: 387.6, r: 10, opacity: 0.38 });
@@ -120,18 +125,25 @@
     anchor = null;
     unmount();
     const root = document.documentElement;
-    for (const key of [paletteAttr, glassAttr, motionAttr]) {
+    for (const key of [paletteAttr, glassAttr, motionAttr, phaseAttr, fontAttr, densityAttr, pathAttr]) {
       if (root.hasAttribute(key)) root.removeAttribute(key);
     }
   }
 
   function sync(phase, animate, config = {}) {
-    if (phase !== 'lunar' && phase !== 'starfield') return teardown();
-    const { astraPalette, astraGlass } = config;
-    const palette = astraPalette === 'tide' || astraPalette === 'amber' ? astraPalette : 'original';
+    if (!phases.includes(phase)) return teardown();
+    const { astraPalette, astraGlass, astraFont, astraDensity, astraPath } = config;
+    const base = phase === 'lunar' || phase === 'starfield';
+    const palette = base && (astraPalette === 'tide' || astraPalette === 'amber') ? astraPalette : 'original';
+    animate = animate && config.motionLevel !== 'subtle' && config.motionLevel !== 'off' &&
+      config.astraOrbit !== 'off' && config.performanceMode !== 'performance';
+    option(phaseAttr, phase);
+    option(fontAttr, astraFont === 'system' || astraFont === 'serif' ? astraFont : 'astra');
+    option(densityAttr, astraDensity === 'compact' || astraDensity === 'relaxed' ? astraDensity : 'normal');
+    option(pathAttr, astraPath === 'wave' || astraPath === 'drift' ? astraPath : 'orbit');
     option(paletteAttr, palette);
     option(glassAttr, astraGlass === 'soft' || astraGlass === 'clear' ? astraGlass : 'solid');
-    option(motionAttr, animate && config.motionLevel !== 'subtle' ? 'on' : 'off');
+    option(motionAttr, animate ? 'on' : 'off');
     const next = findSurface();
     if (!next) return unmount();
     if (next !== surface || plate?.parentElement !== next || !next.hasAttribute(surfaceAttr)) {

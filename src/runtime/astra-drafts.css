@@ -1,0 +1,11 @@
+html[data-cx-prism-astra] {
+  & [data-cx-prism-flow-ui] {
+    &.ax-flow-draft {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0;
+      padding: 6px 12px; border-bottom: 1px solid var(--ax-lineSoft); color: var(--ax-ink2);
+      & span { margin-right: auto; overflow-wrap: anywhere; }
+      & button { font-size: 12px; padding: 2px 7px; }
+      & .ax-flow-purge { color: var(--ax-accentStrong); }
+    }
+  }
+}

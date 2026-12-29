@@ -8,11 +8,20 @@
   const original = [['#c5730e','#b42d27','#2b968c','#704329'], ['#ffc366','#ff7465','#82e1da','#fff3d6']];
   const tide = [['#3360af','#04766e','#277f9d','#244b66'], ['#80acff','#48e5bd','#77dbea','#dcfaff']];
   const amber = [['#b14038','#975300','#267d7c','#74422b'], ['#ff9381','#ffbd55','#7dd1c2','#fff1cc']];
+  const samplesByPhase = new Map([
+    ['rhine', ['#b56010','#a03b06','#58896c','#603d22']],
+    ['stasis', ['#f59153','#ffcb74','#b8c093','#fff6d2']],
+    ['monochrome', ['#484848','#212121','#919191','#343434']],
+    ['cathode', ['#aaaaaa','#f1f1f1','#bbbbbb','#ffffff']],
+  ]);
+  const percent = (n, min) => Number.isFinite(n) ? Math.max(min, Math.min(200, n))/100 : 1;
   const orbits = [[638,164,5.7,34,0.36], [578,129,-16.6,-25,3.5]].map(([rx,ry,deg,period,start]) => ({
     rx, ry, c: Math.cos(deg*tau/360), s: Math.sin(deg*tau/360), rate: tau/period, start,
   }));
   // Sample the exact SVG ellipses, including their rotation before the nonuniform viewport scale.
-  function point(o, a, w, h) {
+  function point(o, a, w, h, path) {
+    if (path === 'wave') return [(.5+.46*Math.cos(a))*w, (.5+o.s*.58+.19*Math.sin(2*a))*h];
+    if (path === 'drift') return [(.5+.38*Math.sin(a)+.08*Math.sin(3*a))*w, (.5+.4*Math.cos(a+o.s*3))*h];
     const x = o.rx*Math.cos(a), y = o.ry*Math.sin(a);
     return [(725 + x*o.c - y*o.s)*w/1450, (410 + x*o.s + y*o.c)*h/840];
   }
@@ -38,7 +47,8 @@
     let allowed = false, disposed = false, running = false, raf = 0;
     let last = null, due = 0, seconds = 0, gain = 1, interval = 1000/30;
     let pointer = null, pulses = [];
-    const stars = Array.from({length:120}, (_,i) => ({
+    let path, speed = 1, density = 1, elapsed = 0;
+    const stars = Array.from({length:240}, (_,i) => ({
       x:(i*.618033989+.12)%1, y:(i*.414213562+.08)%1,
       speed:2.1+(i%7)*.66, size:.62+(i%5)*.21, offset:i*2.39,
     }));
@@ -58,7 +68,7 @@
       glow(1,w*(.27+.23*Math.cos(t*.26)),h*(.91+.07*Math.cos(t*.38)),w*.41,h*.38,.15);
       glow(0,w*(.13+.15*Math.sin(t*.22)),h*(.38+.23*Math.cos(t*.31)),w*.28,h*.46,.095);
       ctx.fillStyle = ink;
-      const count = Math.min(stars.length,Math.max(32,Math.round(w*h/10500)));
+      const count = Math.round(density*Math.min(120,Math.max(32,w*h/10500)));
       for (let i=0;i<count;i++) {
         const p=stars[i], cycle=t*p.speed*.38+p.offset;
         const x=(p.x*w+t*p.speed)%w, y=(p.y*h+Math.sin(cycle*.36)*6+h)%h;
@@ -73,26 +83,27 @@
       for (let i=0;i<2;i++) {
         const o=orbits[i], a=o.start+t*o.rate;
         ctx.strokeStyle=ctx.fillStyle=colors[i];
-        let [x,y]=point(o,a,w,h);
+        const head=point(o,a,w,h,path);
+        let [x,y]=head;
         for (let k=1;k<=14;k++) {
-          const [u,v]=point(o,a-k*.014*Math.sign(o.rate),w,h);
+          const [u,v]=point(o,a-k*.014*Math.sign(o.rate),w,h,path);
           ctx.globalAlpha=.85*(1-k/15)**2; ctx.lineWidth=2.7-k*.11;
           ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(u,v); ctx.stroke();
           x=u; y=v;
         }
-        [x,y]=point(o,a,w,h);
+        [x,y]=head;
         glow(i,x,y,25,25,.47); ctx.globalAlpha=.82; ctx.lineWidth=1;
         circle(x,y,8+1.5*Math.sin(3*t+i)); ctx.stroke();
         ctx.globalAlpha=1; circle(x,y,4); ctx.fill();
-        ctx.fillStyle=phase==='starfield'?'#fff6cd':'#fffaf1'; circle(x,y,2); ctx.fill();
+        ctx.fillStyle=phase==='starfield'?'#fff6cd':'#fff'; circle(x,y,2); ctx.fill();
       }
       if (pointer) {
         const [x,y]=pointer;
         glow(2,x,y,136,136,.28); glow(0,x,y,38,38,.23);
       }
-      pulses=pulses.filter(p=>t-p.t<.94);
+      pulses=pulses.filter(p=>elapsed-p.t<.94);
       for (const p of pulses) {
-        const k=(t-p.t)/.94;
+        const k=(elapsed-p.t)/.94;
         for (let j=0;j<2;j++) {
           ctx.globalAlpha=(1-k)**2*.92; ctx.strokeStyle=colors[j?2:0];ctx.lineWidth=1.8-k;
           circle(p.x,p.y,4+(1-(1-k)**2)*(j?84:124));ctx.stroke();
@@ -103,7 +114,9 @@
       raf=0;
       if (!running || !plate.isConnected || document.hidden) return reconcile();
       if (now+.6>=due) {
-        if (last!==null) seconds+=Math.max(0,Math.min(120,now-last))/1000;
+        // Integrate speed changes; keep pointer responses on real time.
+        const dt=last===null?0:Math.max(0,Math.min(120,now-last))/1000;
+        elapsed+=dt; seconds+=dt*speed;
         last=now; due=due && now-due<interval ? due+interval : now+interval;
         draw(seconds);
       }
@@ -140,7 +153,7 @@
       pointer=e.pointerType==='touch'?null:[x,y];
       if (e.type==='pointerdown') {
         if (pulses.length===5) pulses.shift();
-        pulses.push({x,y,t:seconds});
+        pulses.push({x,y,t:elapsed});
       }
     }
     const events={pointermove:position,pointerdown:position,pointerleave:leave,pointercancel:leave};
@@ -149,7 +162,9 @@
     return {
       sync(next,animate,cfg={}) {
         const palette=cfg.astraPalette==='tide'?tide:cfg.astraPalette==='amber'?amber:original;
-        const samples=palette[next==='starfield'?1:0];
+        const samples=samplesByPhase.get(next) || palette[next==='starfield'?1:0];
+        path=cfg.astraPath==='wave'||cfg.astraPath==='drift'?cfg.astraPath:'orbit';
+        speed=percent(cfg.astraSpeed,25); density=percent(cfg.astraStars,0);
         if (colors!==samples) {
           phase=next; colors=samples; ink=colors[3];
           halos=colors.slice(0,3).map(halo);

@@ -1,4 +1,4 @@
-/* Modified 2026-12-28 for Astra R10.1 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
+/* Modified 2026-12-29 for Astra R15 from WSdzy/codex-prism @ 602c653; GPL-3.0-only. See NOTICE. */
 'use strict';
 
 const fs = require('node:fs');
@@ -7,7 +7,7 @@ const { createHash } = require('node:crypto');
 const { getCodexSessionsDir, observeTelemetry, latestQuota, foreignThread } = require('./codex-rollout-reader.cjs');
 const { seedFork, UUID, inheritedSample, forkTime } = require('./usage-samples.cjs');
 const { buildHistory, createArchiveIndex } = require('./usage-history.cjs');
-const { copyMission, observeMission, missionMatches, awaitingPlan, discardPending } = require('./rollout-mission.cjs');
+const turns = flags => flags.mission === false && flags.capsule === false ? null : require('./rollout-mission.cjs');
 
 const REFRESH_MS = 60_000;
 const RETRY_MS = 5_000;
@@ -48,10 +48,10 @@ function emptyState() {
     began: false, token: null, activity: null, quota: null, subagent: false, forked: false, size: 0 };
 }
 
-function copyState(state) {
+function copyState(state, tracker) {
   if (!state) return emptyState();
   const next = structuredClone(state);
-  copyMission(state, next);
+  tracker?.copyMission(state, next);
   for (const stats of next.days.values()) Object.setPrototypeOf(stats.models, null);
   return next;
 }
@@ -133,25 +133,26 @@ function consume(state, row) {
   if (tokens > 0) addModelUsage(stats.models, state.model, { tokens, input, output, cached });
 }
 
-function consumeLine(state, bytes) {
+function consumeLine(state, bytes, tracker, flags) {
   // Do not depend on key order or a bounded prefix. Discard irrelevant large records.
   const line = bytes.toString('utf8');
-  if (!/"(?:session_meta|turn_context|token_count|message|task_started|task_complete|turn_aborted|model_reroute|thread_rolled_back|error|update_plan|plan_update|turn\/(?:started|completed|plan\/updated)|thread\/goal\/(?:updated|cleared)|item\/completed|collab_agent_spawn_end|collab_waiting_end|collab_agent_interaction_end|collab_close_end|collab_resume_end|spawn_agent|send_input|wait_agent|close_agent|resume_agent)"/.test(line)
-      && !(awaitingPlan(state) && (line.includes('"function_call_output"') || line.includes('"function_call"')))) return;
+  if (!/"(?:session_meta|turn_context|token_count|token_usage_record|context_compacted|compacted|thread\/compacted|stream_error|message|user_message|task_started|task_complete|turn_aborted|model_reroute|thread_rolled_back|error|update_plan|plan_update|turn\/(?:started|completed|plan\/updated)|thread\/goal\/(?:updated|cleared)|item\/completed|collab_agent_spawn_end|collab_waiting_end|collab_agent_interaction_end|collab_close_end|collab_resume_end|spawn_agent|send_input|wait_agent|close_agent|resume_agent)"/.test(line)
+      && !(tracker?.awaitingPlan(state) && (line.includes('"function_call_output"') || line.includes('"function_call"')))) return;
   let row;
   try { row = JSON.parse(line); } catch {
     // A damaged receipt cannot be matched safely to a later call with a reused ID.
-    if (line.includes('"function_call_output"')) discardPending(state, bytes);
+    if (line.includes('"function_call_output"')) tracker?.discardPending(state, bytes);
     return;
   }
-  observeMission(state, row, bytes);
+  tracker?.observeMission(state, row, bytes, flags);
   consume(state, row);
 }
 
 // Byte offsets (not JS string lengths) allow exact restart even inside UTF-8.
 // Never persist the trailing text; only the state at the last LF is resumable.
-async function scan(fd, file, prior, size) {
-  const state = copyState(prior);
+async function scan(fd, file, prior, size, flags = {}) {
+  const tracker = turns(flags);
+  const state = copyState(prior, tracker);
   const start = state.size;
   let offset = start, fragments = [], block;
   while (offset < size) {
@@ -165,9 +166,9 @@ async function scan(fd, file, prior, size) {
       const part = chunk.subarray(pos, end);
       if (fragments.length) {
         fragments.push(part);
-        consumeLine(state, Buffer.concat(fragments));
+        consumeLine(state, Buffer.concat(fragments), tracker, flags);
         fragments = [];
-      } else consumeLine(state, part);
+      } else consumeLine(state, part, tracker, flags);
       pos = end + 1;
       state.size = offset + pos;
     }
@@ -184,8 +185,8 @@ async function scan(fd, file, prior, size) {
   // provisionally, but never count it twice if the writer later appends LF.
   let data = state;
   if (fragments.length) {
-    data = copyState(state);
-    consumeLine(data, Buffer.concat(fragments));
+    data = copyState(state, tracker);
+    consumeLine(data, Buffer.concat(fragments), tracker, flags);
     data.size = size;
   }
   data.session ||= file;
@@ -219,7 +220,8 @@ async function listSessionRollouts(dir, includeCompressed = false) {
 
 // Bounded decoder shared by the selected thread and background index. No
 // temporary files; yield even if a stream can synchronously supply every block.
-async function scanCompressed(fd, stat, signal) {
+async function scanCompressed(fd, stat, signal, flags) {
+  const tracker = turns(flags);
   const zlib = require('node:zlib');
   const { pipeline } = require('node:stream/promises');
   if (!stat.isFile() || !stat.size || stat.size > 32 * 1024 ** 2 || !zlib.createZstdDecompress) return null;
@@ -236,7 +238,7 @@ async function scanCompressed(fd, stat, signal) {
         while ((end = block.indexOf(10, start)) !== -1) {
           if (bytes - block.length + end - state.size > 8 * 1024 ** 2) throw new Error('Oversized session record');
           const part = block.subarray(start, end);
-          consumeLine(state, fragments.length ? Buffer.concat([...fragments, part]) : part);
+          consumeLine(state, fragments.length ? Buffer.concat([...fragments, part]) : part, tracker, flags);
           fragments = [];
           start = end + 1;
           state.size = bytes - block.length + start;
@@ -249,12 +251,12 @@ async function scanCompressed(fd, stat, signal) {
         }
       }
     }, { signal });
-  if (fragments.length) consumeLine(state, Buffer.concat(fragments));
+  if (fragments.length) consumeLine(state, Buffer.concat(fragments), tracker, flags);
   state.size = bytes;
   return state;
 }
 
-function createCompressedReader() {
+function createCompressedReader(flags = {}) {
   const recent = new Map(), pending = new Map(), queue = [];
   const matches = (entry, s) => s.isFile() && sameFile(entry, s) && entry.size === s.size && entry.mtime === s.mtimeMs && entry.ctime === s.ctimeMs;
   let active = 0, sequence = 0;
@@ -271,7 +273,7 @@ function createCompressedReader() {
       const opened = await fd.stat();
       if (signal.aborted || !matches(entry, opened)) return null;
       let data;
-      try { data = await scanCompressed(fd, opened, signal); }
+      try { data = await scanCompressed(fd, opened, signal, flags); }
       catch (error) {
         // Back off only on malformed or oversized input, not transient I/O.
         if (!/^Z(STD)?_/.test(error.code || '') && !['Compressed session too large','Oversized session record'].includes(error.message)) throw error;
@@ -380,7 +382,8 @@ function sameFile(entry, stat) {
   return entry && entry.ino === stat.ino && entry.dev === stat.dev && entry.birth === stat.birthtimeMs;
 }
 
-function createRolloutCache() {
+function createRolloutCache(flags = {}) {
+  const tracker = turns(flags);
   const entries = new Map();
   const pending = new Map();
   async function update(file) {
@@ -393,8 +396,8 @@ function createRolloutCache() {
       const stat = await fd.stat();
       const growing = sameFile(cached, stat) && stat.size > cached.size;
       const { signature, previous } = await fingerprints(fd, stat.size, growing ? cached.checkpoint.size : undefined);
-      const append = growing && cached.signature === previous && await missionMatches(fd, cached.checkpoint);
-      const result = await scan(fd, file, append ? cached.checkpoint : null, stat.size);
+      const append = growing && cached.signature === previous && (!tracker || await tracker.missionMatches(fd, cached.checkpoint));
+      const result = await scan(fd, file, append ? cached.checkpoint : null, stat.size, flags);
       const after = await fd.stat();
       if (after.size < stat.size || (after.size === stat.size && after.mtimeMs !== stat.mtimeMs)
         || signature !== (await fingerprints(fd, stat.size)).signature) throw new Error('Rollout changed during read');
@@ -435,9 +438,9 @@ function candidates(paths, dir) {
   return [...groups.values()].flat();
 }
 
-function createProjectOverview(sessionsDir = getCodexSessionsDir()) {
-  const cache = createRolloutCache();
-  cache.readCompressed = createCompressedReader();
+function createProjectOverview(sessionsDir = getCodexSessionsDir(), flags = {}) {
+  const cache = createRolloutCache(flags);
+  cache.readCompressed = createCompressedReader(flags);
   const index = createArchiveIndex(cache.readCompressed);
   let snapshot = null, history = null, nextRefresh = 0, pending;
   async function collect() {
@@ -484,7 +487,7 @@ function createProjectOverview(sessionsDir = getCodexSessionsDir()) {
         }
       }
       const next = [...projects.values()].sort((a, b) => a.label.localeCompare(b.label));
-      history = buildHistory(next, partial || status.incomplete || failed > 0);
+      if (flags.usage !== false) history = buildHistory(next, partial || status.incomplete || failed > 0);
       snapshot = next;
       retry = failed > 0 || status.retry;
     } finally {

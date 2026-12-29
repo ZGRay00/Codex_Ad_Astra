@@ -1,0 +1,39 @@
+html[data-cx-prism-astra] {
+  & [data-cx-prism-flow-ui] {
+    &.ax-flow-slot {
+      user-select: none; position: relative; z-index: 2; width: 100%; min-width: 0; margin-block: .55em 0;
+      & .ax-flow-fold {
+        display: flex; justify-content: space-between; align-items: center; gap: .5em;
+        width: 100%; min-height: 28px; background: var(--ax-bg2); color: var(--ax-ink2);
+        &::before { content: '</>'; font: 600 12px/1 var(--ax-mono); color: var(--ax-accentStrong); }
+        &::after { content: attr(data-action) '  ▴'; }
+        &[aria-expanded=false]::after { content: attr(data-action) '  ▾'; }
+      }
+    }
+  }
+  & pre[data-cx-prism-flow-folded] { max-height: 5.6lh !important; overflow: clip !important; }
+}
+/* Never infer changes from prose, +/− prefixes, ANSI output or an editor's decorations.
+   @scope is deliberately fail-closed on renderers without the feature. */
+@scope (html[data-cx-prism-astra][data-cx-prism-flow-reading] main :is([data-app-action-timeline-scroll], [data-pip-anchor-host="codex-main-thread"], .thread-scroll-container))
+  to (:is([data-cx-prism-ignore], [hidden], [inert], [aria-hidden="true"], [data-mcp-app-scroll-host],
+    [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="dialog"], [role="toolbar"],
+    [role="menu"], button, [role="button"], dialog, .ProseMirror, .monaco-editor, .monaco-diff-editor, .CodeMirror,
+    .cm-editor, .ace_editor, .xterm, [data-diff-editor], [data-code-editor], [data-terminal-output], [data-command-output])) {
+  :scope :is([data-conversation-role="assistant"], [data-conversation-role="user"]) {
+    & :is([data-diff-line="addition"], [data-diff-line="added"], [data-diff-line="add"],
+      :is([data-diff], [data-diff-root], [data-testid="diff"]) :is([data-line-type="addition"], [data-line-type="change-addition"]),
+      pre > code.language-diff :is(.token.inserted, .hljs-addition)) { --ax-flow-change: var(--ax-positive); }
+    & :is([data-diff-line="deletion"], [data-diff-line="removed"], [data-diff-line="delete"],
+      :is([data-diff], [data-diff-root], [data-testid="diff"]) :is([data-line-type="deletion"], [data-line-type="change-deletion"]),
+      pre > code.language-diff :is(.token.deleted, .hljs-deletion)) { --ax-flow-change: var(--ax-accentStrong); }
+    & :is([data-diff-line="addition"], [data-diff-line="added"], [data-diff-line="add"],
+      [data-diff-line="deletion"], [data-diff-line="removed"], [data-diff-line="delete"],
+      :is([data-diff], [data-diff-root], [data-testid="diff"]) :is([data-line-type="addition"], [data-line-type="change-addition"], [data-line-type="deletion"], [data-line-type="change-deletion"]),
+      pre > code.language-diff :is(.token.inserted, .token.deleted, .hljs-addition, .hljs-deletion)) {
+      background-color: color-mix(in srgb, var(--ax-flow-change) 12%, transparent);
+      box-shadow: inset 3px 0 var(--ax-flow-change);
+      &:hover { background-color: color-mix(in srgb, var(--ax-flow-change) 22%, transparent); }
+    }
+  }
+}
