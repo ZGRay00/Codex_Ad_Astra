@@ -10,7 +10,14 @@ html[data-cx-prism-astra] [data-cx-prism-composer]::after {
     radial-gradient(circle,var(--ax-ink3) 0 1px,var(--ax-lineSoft) 2px,transparent 3px) 7px 7px/6px 6px no-repeat,
     radial-gradient(circle,var(--ax-ink3) 0 1px,var(--ax-lineSoft) 2px,transparent 3px) right 7px top 7px/6px 6px no-repeat;
 }
-html[data-cx-prism-astra] [data-cx-prism-composer] .ProseMirror { font-family:var(--ax-mono) !important; color:var(--ax-ink) }
+/* Match the reading face, but retain native line boxes for IME and caret geometry. */
+html[data-cx-prism-astra] [data-cx-prism-composer] .ProseMirror {
+  font-family:var(--ax-reading) !important; font-weight:var(--ax-proseWeight); color:var(--ax-ink);
+}
+html[data-cx-prism-astra] [data-cx-prism-composer] .ProseMirror :is(pre,code) { font-family:var(--ax-mono) }
+html[data-cx-prism-astra] [data-cx-prism-composer] button[data-selected-reasoning-effort] {
+  font-family:var(--ax-mono); font-weight:500; font-variant-numeric:tabular-nums;
+}
 html[data-cx-prism-astra] [data-cx-prism-composer] [class*='ComposerLayoutFooter'] { font-family:var(--ax-label) }
 html[data-cx-prism-astra] [data-cx-prism-composer] [class*='ComposerLayoutFooter'] button[type=submit]:enabled { background:var(--ax-rowActiveBg); color:var(--ax-rowActiveInk) }
 html[data-cx-prism-astra] .cx-prism-smooth-caret { background:var(--ax-accentStrong) !important }

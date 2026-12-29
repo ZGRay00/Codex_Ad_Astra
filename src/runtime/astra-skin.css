@@ -155,7 +155,7 @@ html[data-cx-prism-astra="starfield"] {
   --ax-label: 'AX-Saira', var(--ax-cn);
   --ax-display: 'AX-Tektur', var(--ax-cn);
   --ax-reading: var(--ax-mono);
-  --ax-leading: 1.75;
+  --ax-leading: 1.65;
   --ax-chatSize: .9375rem;
   --ax-bubblePadding: 13px 23px 13px 20px;
   &[data-cx-prism-astra-font="system"] { --ax-reading: system-ui, var(--ax-cn); }
@@ -364,6 +364,10 @@ html[data-cx-prism-astra="starfield"] {
     & :is([data-thread-title-trigger], [data-interactive-row-button]):not([aria-haspopup]) {
       font-family: var(--ax-mono); font-weight: inherit;
     }
+    /* The native title trigger sets text-base again inside the 13px row. */
+    & [data-thread-title-trigger]:not([aria-haspopup]), & [data-thread-title] {
+      font-size: .8125rem; letter-spacing: .01em;
+    }
     &:hover { background-color: color-mix(in srgb, var(--ax-accent) 8%, var(--ax-elev)) !important; }
     &:is([data-app-action-sidebar-thread-selected="true"], [data-app-action-sidebar-thread-active="true"],
       [aria-current="page"], [aria-selected="true"], [data-selected="true"], [data-state="active"]) {
@@ -452,7 +456,11 @@ html[data-cx-prism-astra="starfield"] {
     [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="dialog"], [role="menu"],
     [role="toolbar"], [data-radix-menu-content], button, [role="button"], textarea, select,
     .ProseMirror, .monaco-editor, .monaco-diff-editor, .cm-editor, .CodeMirror, .xterm, .ace_editor,
-    [data-mcp-app-scroll-host], [data-diff-editor], [data-code-editor], .shiki, [data-syntax-theme])) {
+    /* Desktop 26.1218 also marks the main timeline as an MCP scroll host.
+     * Keep nested apps outside the scope, even inside that timeline. */
+    [data-mcp-app-scroll-host]:not([data-app-action-timeline-scroll][data-pip-anchor-host="codex-main-thread"]),
+    [data-mcp-app-scroll-host] [data-mcp-app-scroll-host],
+    [data-diff-editor], [data-code-editor], .shiki, [data-syntax-theme])) {
   :scope :is([data-conversation-role], [data-history-message-id], [data-transcript-key]) {
     font-family: var(--ax-reading);
     font-feature-settings: 'tnum' 1, 'ss01' 1;
@@ -464,6 +472,7 @@ html[data-cx-prism-astra="starfield"] {
       font-family: var(--ax-reading) !important;
       line-height: var(--ax-leading);
       color: var(--ax-ink);
+      &:is(p, li) { font-size: inherit; font-weight: inherit; }
     }
     & :is(.markdown, .prose, [data-message-content], [class*="MarkdownRoot-"]) {
       font-family: var(--ax-reading);
@@ -566,9 +575,9 @@ html[data-cx-prism-astra="starfield"] {
 
   /* The native message paint box, NOT the full turn (attachments and edit
    * toolbar can live beside it). Use background layers, not hit-testable DOM. */
-  :scope :is(.bg-background-user-message, .bg-user-message, .user-msg,
+  :scope :is(.bg-background-user-message, .bg-user-message, .user-msg, [data-user-message-bubble],
     [data-testid="user-message"], [data-conversation-role="user"].whitespace-pre-wrap):not(
-      .bg-background-user-message *, .bg-user-message *, .user-msg *, [data-testid="user-message"] *,
+      .bg-background-user-message *, .bg-user-message *, .user-msg *, [data-testid="user-message"] *, [data-user-message-bubble] *,
       [data-cx-prism-ignore] *, [data-cx-prism-composer] *, [data-cx-prism-composer]) {
     border-radius: 14px;
     padding: var(--ax-bubblePadding);
@@ -580,7 +589,9 @@ html[data-cx-prism-astra="starfield"] {
     box-shadow: inset 0 0 0 1px var(--ax-line), 0 3px 10px #0001;
     color: var(--ax-ink) !important;
     font: var(--ax-proseWeight) calc(var(--ax-chatSize) - .0625rem)/var(--ax-leading) var(--ax-reading);
-    & :is([data-message-content], .markdown, .prose, [class*="MarkdownRoot-"]) { font-size: inherit; }
+    & :is([data-message-content], .markdown, .prose, [class*="MarkdownRoot-"]) {
+      font-size: calc(var(--ax-chatSize) - .0625rem);
+    }
   }
   } /* transcript scope */
 

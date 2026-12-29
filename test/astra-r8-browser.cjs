@@ -118,6 +118,26 @@ function inspect() {
   const cfg={...getDefaultConfig(), language:'zh-CN', workspaceSkin:'astra'};
   await expr(bundle.buildFullMountExpression(bundle.loadRuntimeAssets(cfg),cfg,{available:false,projects:[]})); await frames();
   await expr(`window.q=s=>document.querySelector(s);window.css=s=>getComputedStyle(q(s));window.sky=q('.ax-sky');true`);
+  // Desktop 26.1218 puts the app scroll marker on the conversation itself.
+  // Reproduce the host's explicit paragraph/row fonts without a real user session.
+  await expr(`(()=>{
+    const host=q('.timeline'); host.setAttribute('data-mcp-app-scroll-host','');
+    host.setAttribute('data-pip-anchor-host','codex-main-thread');
+    host.insertAdjacentHTML('beforeend','<div id="nativeTurn" data-transcript-key="test"><div data-history-message-id="test"><div data-user-message-bubble><div class="text-size-chat"><div class="MarkdownRoot-fixture"><p class="markdown-prose-text">UTC 输入</p></div></div></div><div data-final-response><div class="MarkdownRoot-fixture"><p class="markdown-prose-text">UTC 输出</p></div></div></div></div><div id="embedded" data-mcp-app-scroll-host><div data-transcript-key="other"><div class="MarkdownRoot-fixture"><p class="markdown-prose-text">Embedded</p></div></div></div>');
+    const style=document.createElement('style');style.id='hostType';style.textContent='.MarkdownRoot-fixture,.MarkdownRoot-fixture p{font:430 14px/22.75px system-ui} [data-thread-title-trigger]{font-size:14px}';document.head.append(style);
+    q('#a [data-thread-title-trigger]').innerHTML='<span data-thread-title>极轨遥测校验</span>';
+  })()`);
+  for (const [astraFont,astraDensity,face,size] of [['astra','normal','AX-JB',15],['serif','relaxed','Georgia',16],['system','compact','system-ui',14]]) {
+    await config({astraFont,astraDensity});
+    const type=await expr(`['[data-final-response] p','[data-user-message-bubble] p','.ProseMirror','#fence','#embedded p','[data-thread-title]'].map(s=>[css(s).fontFamily.split(',')[0],css(s).fontSize,css(s).fontWeight,css(s).lineHeight])`);
+    assert.deepEqual(type.map(x=>x[0]),[face,face,face,'AX-JB','system-ui','AX-JB']);
+    assert.deepEqual(type.map(x=>x[1]).slice(0,2),[size+'px',(size-1)+'px']);
+    assert.deepEqual(type[4],['system-ui','14px','430','22.75px']);
+    assert.equal(type[5][1],'13px');
+    if(astraFont==='astra')assert.deepEqual(type[0].slice(2),['450','24.75px']);
+  }
+  await config({astraFont:'astra',astraDensity:'normal'});
+  await expr(`q('#nativeTurn').remove();q('#embedded').remove();q('#hostType').remove();q('.timeline').removeAttribute('data-mcp-app-scroll-host');q('.timeline').removeAttribute('data-pip-anchor-host');true`);
   for(const themeOverride of ['light','dark']) for(const astraPalette of ['original','tide','amber']) {
     for(const astraGlass of ['solid','soft','clear']) {
       await config({themeOverride,astraPalette,astraGlass});
