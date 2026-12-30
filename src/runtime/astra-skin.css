@@ -453,20 +453,50 @@ html[data-cx-prism-astra="starfield"] {
   /* Home-only letterhead, behind native controls and out of document flow. */
   & .ax-rhine-imprint { display:none; }
   & .cx-prism-astra-plate[data-ax-home] {
-    container-type:size;
+    container:ax-plate / size;
+    --ax-room:0px;
     --ax-calm:radial-gradient(ellipse at center,#0005,#000);
     &::after { content:'RHINE LAB   /   TRM-01   //   ORBITAL PLATE'; }
-    @container (min-width: 690px) and (min-height: 690px) {
+    @container ax-plate (min-width: 690px) and (min-height: 690px) {
       & .ax-rhine-imprint {
-        position:absolute; inset:8% 0 auto; margin:auto; width:min(71%,720px);
-        display:grid; grid-template-columns:auto 1fr; align-items:center; gap:5px 16px;
-        padding:11px 0; border-bottom:1px solid var(--ax-sideBorder);
-        background:var(--ax-tri) left top/88px 3px no-repeat;
-        font:500 10px/1.4 var(--ax-mono); letter-spacing:.1em; color:var(--ax-ink2);
-        & span:first-child { font:650 20px/1 var(--ax-display); letter-spacing:.11em; color:var(--ax-accentStrong); }
-        & span:nth-child(2) { grid-row:2; letter-spacing:.25em; }
-        & span:nth-child(n+3) { text-align:right; }
-        & span:nth-child(3)::after { content:''; display:inline-block; width:64px; height:11px; margin-left:12px; background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px,currentColor 8px 10px,transparent 10px 14px); }
+        position:absolute; inset:0 0 auto; margin:auto; width:min(80%,720px);
+        height:var(--ax-room,0px); container:rhine / size;
+        display:grid; align-content:end; gap:12px; text-align:left; white-space:pre;
+        font:500 10px/1.4 var(--ax-mono); letter-spacing:.08em; color:var(--ax-ink2);
+        & .ax-survey, & .ax-mast, & .ax-command, & .ax-epigraph { display:none; }
+        @container rhine (min-height:90px) {
+          & .ax-mast {
+            display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:6px 13px;
+            border-bottom:1px solid var(--ax-sideBorder); padding:11px 0;
+            background:var(--ax-tri) left top/88px 3px no-repeat;
+          }
+          & .ax-wordmark { display:flex; align-items:center; gap:12px; font:650 20px/1 var(--ax-display); letter-spacing:.1em; color:var(--ax-accentStrong); }
+          & .ax-wordmark svg { width:32px; height:16px; }
+          & .ax-division { color:var(--ax-ink); }
+          & .ax-unit { grid-column:1 / 3; letter-spacing:.24em; }
+          & .ax-barcode { text-align:right; }
+          & .ax-barcode::after { content:''; display:inline-block; width:74px; height:11px; margin-left:12px; background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px,currentColor 8px 10px,transparent 10px 14px); }
+        }
+        @container rhine (max-width:610px) {
+          & .ax-division { display:none; }
+          & .ax-archive { grid-column:3; }
+        }
+        @container rhine (min-height:120px) {
+          & .ax-command { display:flex; justify-content:space-between; color:var(--ax-ink); }
+          & .ax-path::after { content:''; display:inline-block; margin-left:4px; width:5px; height:10px; vertical-align:middle; background:var(--ax-accent); }
+          & .ax-channel { color:var(--ax-accentStrong); }
+        }
+        @container rhine (min-height:148px) {
+          & .ax-epigraph { display:flex; align-items:center; gap:14px; font:13px/1.5 Georgia,'Noto Serif SC',SimSun,serif; letter-spacing:.12em; }
+          & .ax-epigraph::before, & .ax-epigraph::after { content:''; flex:1; height:5px; background:linear-gradient(var(--ax-sideBorder),var(--ax-sideBorder)) center/100% 1px no-repeat,linear-gradient(var(--ax-ink2),var(--ax-ink2)) right center/5px 5px no-repeat; }
+          & .ax-epigraph::after { transform:scaleX(-1); }
+        }
+        @container rhine (min-height:185px) {
+          & .ax-survey { display:flex; align-items:center; gap:12px; margin-bottom:6px; font-size:9px; }
+          & .ax-operation { padding:1px 6px; background:var(--ax-ink); color:var(--ax-bg); }
+          & .ax-station { color:var(--ax-accentStrong); }
+          & .ax-scale { flex:1; height:8px; background:repeating-linear-gradient(90deg,var(--ax-ink3) 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,var(--ax-ink3) 0 1px,transparent 1px 8px) left bottom/100% 3px no-repeat; opacity:.65; }
+        }
       }
     }
   }

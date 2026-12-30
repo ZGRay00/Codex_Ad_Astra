@@ -201,7 +201,21 @@
     };
   }
 
-  function create({shadow,config,patch,lang,dismiss,resync,modules,baseDark,startup=true}) {
+  const openings=[
+    ['穿过长夜，抵达群星。','Through the night, to the stars.'],
+    ['星图之外，仍有航路。','Beyond the chart, a course remains.'],
+    ['再向前一步，就是未知。','One step further into the unknown.'],
+    ['今夜，向天空借一束光。','Tonight, borrow a little starlight.'],
+    ['地平线不是终点。','The horizon is not the end.'],
+    ['让第一行坐标，指向群星。','Let the first bearing point to the stars.'],
+    ['倒数归零，孤星启程。','At zero, a lone star sets out.'],
+    ['飞过云层，再回望故乡。','Above the clouds, look back at home.'],
+    ['把未解的问题带上轨道。','Carry the question into orbit.'],
+    ['天亮以前，再看一眼月亮。','One last look at the moon before dawn.']
+  ];
+
+  function create({shadow,config,patch,lang,dismiss,resync,modules,baseDark,startup=true,openingIndex}) {
+    let lastOpening;
     let dialog, intro, introTimer, disposed=false, first=startup, page='phase', edits={}, simHour, language;
     const sheet=el('style','',styles);
     shadow.append(sheet);
@@ -215,10 +229,15 @@
     function prologue(previewOnly=false) {
       if (intro || document.hidden || !motion(config()) || document.querySelector('dialog:modal')) return;
       intro=el('dialog','ax-intro'); intro.setAttribute('aria-label','Ad Astra');
-      intro.append(el('i','as-seal'),el('small','','RHINE LAB  //  LONE TRAIL'),el('strong','','AD ASTRA'),el('p','',t('穿过长夜，抵达群星。','Through the night, to the stars.')),button(t('跳过','Skip'),skip));
+      const prior=lastOpening ?? openingIndex?.();
+      const skipPrior=Number.isInteger(prior) && prior>=0 && prior<openings.length;
+      const pick=Math.floor(Math.random()*(openings.length-(skipPrior?1:0)));
+      lastOpening=skipPrior && pick>=prior ? pick+1 : pick;
+      intro.append(el('i','as-seal'),el('small','','RHINE LAB  //  LONE TRAIL'),el('strong','','AD ASTRA'),el('p','',t(...openings[lastOpening])),button(t('跳过','Skip'),skip));
       intro.oncancel=e=>{e.preventDefault();skip()};
       intro.previewOnly=previewOnly;
       shadow.append(intro); intro.showModal(); introTimer=G.setTimeout(skip,1900);
+      if (!previewOnly) openingIndex?.(lastOpening);
     }
     const isOpen=()=>Boolean(dialog?.open);
     let update;

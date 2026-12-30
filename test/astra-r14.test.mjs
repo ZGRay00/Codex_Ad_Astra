@@ -49,7 +49,7 @@ test('R14 rejects untrusted settings, limits speed and star count and does not e
   for(const file of ['studio','sky'])assert.doesNotMatch(source(file),/\b(?:fetch|eval|Function|WebSocket|XMLHttpRequest|localStorage|sessionStorage)\b|innerHTML|https:|\.src\s*=/);
 });
 
-function harness(initial={}, startup=true, hidden=false) {
+function harness(initial={}, startup=true, hidden=false, openingIndex) {
   const handlers=new Map(), timers=new Map(), nodes=new Set();
   let seq=0, hour=6, changes=0;
   const events={addEventListener:(k,fn)=>handlers.set(k,fn),removeEventListener(k,fn){assert.equal(handlers.get(k),fn);handlers.delete(k)}};
@@ -59,7 +59,7 @@ function harness(initial={}, startup=true, hidden=false) {
     setTimeout(fn,ms){timers.set(++seq,{fn,ms});return seq},clearTimeout:id=>timers.delete(id)};
   studio.runInNewContext(context);
   const cfg={...getDefaultConfig(),...initial};
-  const api=context.AstraStudio.create({shadow:{host:{isConnected:true},append:node=>nodes.add(node)},config:()=>cfg,lang:()=> 'en',startup,
+  const api=context.AstraStudio.create({shadow:{host:{isConnected:true},append:node=>nodes.add(node)},config:()=>cfg,lang:()=> 'en',startup,openingIndex,
     patch:()=>assert.fail('automatic settings write'),resync(){changes++;api.refresh()}});
   api.refresh();
   return {api,media,cfg,doc,handlers,timers,get changes(){return changes},set hour(n){hour=n},
@@ -79,6 +79,22 @@ test('R14 schedule owns one aligned timeout, handles forward/backward jumps, hid
   h.hour=15; h.doc.hidden=false;h.handlers.get('visibilitychange')();assert.equal(h.changes,3);
   h.hour=21;h.handlers.get('pageshow')();assert.equal(h.changes,4);
   h.cfg.astraSchedule='off';h.api.refresh();assert.equal(h.timers.size,0);h.destroy();
+});
+
+test('opening remembers only a visible startup line and skips the prior index across launches',()=>{
+  let prior=NaN, writes=0;
+  function remember(value) {
+    if(value===undefined)return prior;
+    assert(Number.isInteger(value) && value>=0 && value<10);
+    assert.notEqual(value,prior);prior=value;writes++;
+  }
+  for(const initial of [{},{astraIntro:'on',motionLevel:'off'}])harness(initial,true,false,remember).destroy();
+  assert.equal(writes,0);
+  for(let i=0;i<30;i++) {
+    const h=harness({astraIntro:'on'},true,true,remember);
+    assert.equal(writes,i);h.doc.hidden=false;h.handlers.get('visibilitychange')();
+    assert(h.intro.open);h.api.refresh();assert.equal(writes,i+1);h.destroy();
+  }
 });
 
 test('hidden startup retains the opening until first visible frame only',()=>{

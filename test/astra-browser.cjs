@@ -254,7 +254,31 @@ const report=[];
  assert(await expr(`sh('.ax-week').innerText.includes('◷') && document.querySelector('.ax-rhine-imprint').offsetWidth>0`));
  await delta({threadId:null,secondaryUsedPct:7,quotaStale:false});
  assert(await expr(`sh('.ax-week').innerText.includes('93%') && !sh('.ax-week').innerText.includes('◷')`));
+ await resize(1536,1040);
+ await expr(`const logo=document.createElement('div');logo.textContent='❯_';logo.style.cssText='font:22px/44px monospace;border:2px solid;border-radius:40%;width:48px;margin:0 auto 22px;opacity:.35';home.prepend(logo);home.style.paddingBottom='80px';true`);
+ await frames();
+ assert(await expr(`document.querySelector('.ax-survey').offsetWidth>0 && document.querySelector('.ax-epigraph').getBoundingClientRect().bottom < logo.getBoundingClientRect().top`));
  await shot('rhine-home');
+ await expr(`document.querySelector('.ProseMirror').style.paddingTop='180px';true`);await frames();
+ assert(await expr(`!document.querySelector('.ax-mast').offsetWidth`));
+ await expr(`document.querySelector('.ProseMirror').style.paddingTop='';true`);await frames();
+ assert(await expr(`document.querySelector('.ax-survey').offsetWidth>0`));
+ await expr(`__codexPrism.openAstraStudio('type');true`);await frames();await frames();
+ const saved=await expr(`localStorage.getItem('codex-prism.astra.openingIndex')`);
+ assert.match(saved,/^[0-9]$/);
+ let previous='';
+ for(let i=0;i<8;i++) {
+   const line=await expr(`[...sh('.ax-studio').querySelectorAll('button')].find(b=>b.textContent==='预览开屏动画').click();sh('.ax-intro p').textContent`);
+   assert(line && line!==previous);previous=line;
+   await expr(`sh('.ax-intro button').click();true`);
+ }
+ assert.equal(await expr(`localStorage.getItem('codex-prism.astra.openingIndex')`),saved);
+ await expr(`sh('.ax-studio').dispatchEvent(new Event('cancel',{cancelable:true}));true`);await frames();
+ for(const [width,height] of [[1000,1020],[1450,970],[1280,930],[1200,860],[920,800]]) {
+   await resize(width,height);
+   assert(await expr(`['survey','mast','command','epigraph'].every(k=>{const e=document.querySelector('.ax-'+k);return !e.offsetWidth || (e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().bottom<logo.getBoundingClientRect().top)})`),`${width}x${height}`);
+ }
+ await resize(1536,940);
  await delta({threadId:null,prismRelease:release});
  assert(await expr(`document.querySelector('.cx-prism-release-banner').offsetWidth>0`));
  assert(await expr(`document.querySelector('.cx-prism-release-banner').click();sh('.drawer').matches(':popover-open') && sh('.prism-release').open`));

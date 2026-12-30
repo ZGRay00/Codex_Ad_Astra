@@ -111,17 +111,58 @@
     layer.appendChild(ticks);
     const imprint = document.createElement('div');
     imprint.className = 'ax-rhine-imprint';
-    for (const text of ['RHINE LAB', '莱茵生命  /  孤星工作组', 'RL–01   //   TRIMOUNT', 'LONE TRAIL   ·   ARCHIVE TERMINAL']) {
+    function label(parent, name, text) {
       const item = document.createElement('span');
+      item.className = 'ax-' + name;
       item.textContent = text;
-      imprint.appendChild(item);
+      parent.appendChild(item);
+      return item;
     }
+    const rail = label(imprint, 'survey', '');
+    label(rail, 'operation', 'OP. LONE TRAIL');
+    label(rail, 'station', 'TRIMOUNT DOME  //  RL–01');
+    label(rail, 'scale', '');
+    label(rail, 'orbit', 'GEO   /   35 786 KM');
+    const mast = label(imprint, 'mast', '');
+    const wordmark = label(mast, 'wordmark', 'RHINE LAB');
+    const emblem = svg(wordmark, 'svg', {viewBox:'0 0 38 18', fill:'none', stroke:'currentColor', 'stroke-width':1.8});
+    svg(emblem, 'path', {d:'M19 9C11 -1 2 1 2 9S11 19 19 9S36 -1 36 9S27 19 19 9ZM6 9H14M10 5V13M24 9H32'});
+    label(mast, 'division', 'LONE TRAIL WORKING GROUP');
+    label(mast, 'archive', 'TRM–01   /   ARCHIVE TERMINAL');
+    label(mast, 'unit', '莱茵生命  ·  孤星工作组');
+    label(mast, 'barcode', 'RL–OS   3.6');
+    const prompt = label(imprint, 'command', '');
+    label(prompt, 'path', 'RL-OS://TRIMOUNT/TERMINAL  >  READY_FOR_DIRECTIVE');
+    label(prompt, 'channel', '●  RHINE–01');
+    label(imprint, 'epigraph', '「 在星图的空白处，写下第一行坐标。 」');
     layer.appendChild(imprint);
     return layer;
   }
 
+  // The native logo, greeting and project picker sit above the log. Refit
+  // on log tab changes and multiline drafts, not on every telemetry update.
+  let homeLog = null, homeComposer = null, homeResize = null;
+  function fitHeader() {
+    if (!homeLog?.isConnected || !plate) return;
+    const room = Math.floor(homeLog.getBoundingClientRect().top - plate.getBoundingClientRect().top) - 220;
+    const height = Math.max(0, Math.min(room, 280)) + 'px';
+    if (plate.style.getPropertyValue('--ax-room') !== height) plate.style.setProperty('--ax-room', height);
+  }
+  function watchHeader(log) {
+    const editor = log ? anchor : null;
+    if (homeLog === log && homeComposer === editor) return;
+    homeResize?.disconnect();
+    homeLog = log;
+    homeComposer = editor;
+    if (!log) return;
+    fitHeader();
+    homeResize ??= new G.ResizeObserver(fitHeader);
+    for (const node of [plate, log, editor]) homeResize.observe(node);
+  }
+
   let sky = null;
   function unmount() {
+    watchHeader(null);
     sky?.destroy();
     sky = null;
     plate?.remove();
@@ -138,7 +179,7 @@
     }
   }
 
-  function sync(phase, animate, config = {}, home = false) {
+  function sync(phase, animate, config = {}, home = false, overview = null) {
     if (!phases.includes(phase)) return teardown();
     const { astraPalette, astraGlass, astraFont, astraDensity, astraPath } = config;
     const base = phase === 'lunar' || phase === 'starfield';
@@ -166,6 +207,7 @@
       sky = G.__cxAstraSkin.createSky?.(plate, surface);
     }
     if (plate.hasAttribute('data-ax-home') !== home) plate.toggleAttribute('data-ax-home', home);
+    watchHeader(home ? overview : null);
     sky?.sync(phase, animate, config);
     if (plate.hasAttribute('data-ax-motion') !== Boolean(movingSky)) {
       plate.toggleAttribute('data-ax-motion', Boolean(movingSky));

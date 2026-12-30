@@ -9,7 +9,7 @@
   'use strict';
   if (!G || typeof document === 'undefined') return;
 
-  const PRISM_VERSION = '1.0.4';
+  const PRISM_VERSION = '1.0.5';
   const HOST_ID = 'codex-prism-host';
   const STYLE_ID = 'codex-prism-style';
   const MASCOT_STAGE_ID = 'codex-prism-mascot-stage';
@@ -597,7 +597,7 @@
     if (themeRoot.getAttribute('data-cx-prism-astra') !== phase) themeRoot.setAttribute('data-cx-prism-astra', phase);
     const animate = !isPaused() && cfg.motionLevel !== 'subtle' && cfg.motionLevel !== 'off' && cfg.performanceMode !== 'performance';
     hostEl.toggleAttribute('data-still', !animate || cfg.astraOrbit !== 'on');
-    G.__cxAstraSkin.sync(G.AstraStudio?.phase(cfg,baseDark()) || phase, animate, cfg, projectHome);
+    G.__cxAstraSkin.sync(G.AstraStudio?.phase(cfg,baseDark()) || phase, animate, cfg, projectHome, projectHome ? overview : null);
   }
 
   function refreshTheme() {
@@ -804,6 +804,14 @@
   }
   const studio=astra ? G.AstraStudio?.create({shadow,config:()=>cfg,patch:applyConfigPatch,lang:resolveLang,
     baseDark,modules:modulePage,startup:typeof prismStartup==='undefined'||prismStartup,
+    openingIndex(value) {
+      // Only a line number, never the user's project, text or account.
+      const key='codex-prism.astra.openingIndex';
+      try {
+        if (value===undefined) return Number.parseInt(G.localStorage.getItem(key),10);
+        G.localStorage.setItem(key,String(value));
+      } catch { /* A storage-disabled window still has in-memory rotation. */ }
+    },
     dismiss:()=>{work?.close();toggleDrawer(false);toggleUsage(false);},
     resync:()=>{if(!destroyed){refreshTheme();queueLayout();}}}) : null;
   const extras = [];
