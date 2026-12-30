@@ -9,7 +9,7 @@
   'use strict';
   if (!G || typeof document === 'undefined') return;
 
-  const PRISM_VERSION = '1.0.3';
+  const PRISM_VERSION = '1.0.4';
   const HOST_ID = 'codex-prism-host';
   const STYLE_ID = 'codex-prism-style';
   const MASCOT_STAGE_ID = 'codex-prism-mascot-stage';
@@ -597,7 +597,7 @@
     if (themeRoot.getAttribute('data-cx-prism-astra') !== phase) themeRoot.setAttribute('data-cx-prism-astra', phase);
     const animate = !isPaused() && cfg.motionLevel !== 'subtle' && cfg.motionLevel !== 'off' && cfg.performanceMode !== 'performance';
     hostEl.toggleAttribute('data-still', !animate || cfg.astraOrbit !== 'on');
-    G.__cxAstraSkin.sync(G.AstraStudio?.phase(cfg,baseDark()) || phase, animate, cfg);
+    G.__cxAstraSkin.sync(G.AstraStudio?.phase(cfg,baseDark()) || phase, animate, cfg, projectHome);
   }
 
   function refreshTheme() {
@@ -857,6 +857,11 @@
     }
   }
 
+  function quotaLabel(tr, language) {
+    const timestamp = snapshotLabel(tr.quotaSnapshot, telemetry.quotaTimestamp, language);
+    return !telemetry.quotaStale ? timestamp : timestamp + (language === 'zh-CN' ? ' · 超过 5 分钟未更新，仅供参考' : ' · Over 5 min old, not live');
+  }
+
   function renderTelemetryHud() {
     const language = resolveLang();
     const tr = I18N[language];
@@ -866,6 +871,9 @@
     const notify = !!r?.available && !r.ignored;
     const title = tr.title + (notify ? (language === 'zh-CN' ? ' · 孤星有新版' : ' · Astra update available') : '');
     studioBtn.toggleAttribute('data-update', notify);
+    releaseBanner.hidden = !notify;
+    const banner = notify ? (language === 'zh-CN' ? `孤星 ${r.available.tag} 可更新  →  查看说明` : `Astra ${r.available.tag} available  →  View details`) : '';
+    if (releaseBanner.textContent !== banner) releaseBanner.textContent = banner;
     studioBtn.title = title + ' (Alt+P)';
     studioBtn.setAttribute('aria-label', title);
     if (drawerOpen) paintRelease();
@@ -925,7 +933,7 @@
     ];
     quotaUnavailable.hidden = quotas.some(([, , percent]) => Number.isFinite(percent));
     quotasBox.hidden = quotaSnapshot.hidden = !quotaUnavailable.hidden;
-    quotaSnapshot.textContent = quotaSnapshot.hidden ? '' : snapshotLabel(tr.quotaSnapshot, telemetry.quotaTimestamp, language);
+    quotaSnapshot.textContent = quotaSnapshot.hidden ? '' : quotaLabel(tr, language);
     quotaSnapshot.title = quotaSnapshot.textContent;
     for (const [bar, label, percent, resetAt] of quotas) {
       const available = Number.isFinite(percent);
@@ -1244,7 +1252,10 @@
         tr('请独立核验摘要，用新版外部维护工具预检。定制版请勿覆盖。','Verify checksums independently. Preflight with external tools. Do not overwrite custom builds.')));
     } else link(tr('发布页','Releases'),'latest');
     command('check',r.cooldown && !r.busy ? tr('稍后再查','Wait to retry') : tr('立即检查','Check now')).disabled = r.busy || r.cooldown;
-    command('auto',tr('每日检查','Daily check') + (r.auto ? tr('：开',': on') : tr('：关',': off')), {value:!r.auto}).setAttribute('aria-pressed',String(r.auto));
+    command('auto',tr('自动检查','Auto check') + (r.auto ? tr('：开',': on') : tr('：关',': off')), {value:!r.auto}).setAttribute('aria-pressed',String(r.auto));
+    const frequency = command('frequent',r.frequent ? tr('间隔：15 分钟','Every 15 min') : tr('间隔：每天','Daily'),{value:!r.frequent});
+    frequency.disabled = !r.auto;
+    frequency.title = r.frequent ? tr('改为每天检查','Check daily') : tr('改为每 15 分钟检查','Check every 15 minutes');
     box.append(actions,el('small','',tr('仅查询 GitHub 正式版，不自动安装。','GitHub stable releases only. No auto-install.') + (r.checked ? ' · '+new Date(r.checked).toLocaleString() : '')));
     if (focus) actions.querySelector(`[data-op="${focus}"]`)?.focus({preventScroll:true});
   }
@@ -1590,7 +1601,15 @@
     return [view, button];
   }));
   overviewToolbar.append(...overviewTabs.values(), overviewProject, overviewRange);
-  overview.append(overviewToolbar, overviewBody, overviewTooltip);
+  const releaseBanner = el('button', 'cx-prism-release-banner');
+  releaseBanner.type = 'button';
+  releaseBanner.hidden = true;
+  releaseBanner.addEventListener('click', () => {
+    toggleDrawer(true);
+    drawer.querySelector('.prism-release').open = true;
+    drawer.querySelector('.prism-release summary').focus();
+  });
+  overview.append(releaseBanner, overviewToolbar, overviewBody, overviewTooltip);
   overviewProject.addEventListener('change', () => renderProjectOverview());
   overviewRange.addEventListener('change', () => renderProjectOverview());
 
@@ -1789,7 +1808,7 @@
     const range = overviewRange.value;
     const today = overviewDate();
     const source = overviewView === 'quotas'
-      ? [telemetry.primaryUsedPct, telemetry.secondaryUsedPct, telemetry.quotaTimestamp]
+      ? [telemetry.primaryUsedPct, telemetry.secondaryUsedPct, telemetry.quotaTimestamp, telemetry.quotaStale]
       : projectRevision;
     const signature = JSON.stringify([lang, overviewView, projectId, range, today, source]);
     if (signature === overviewSignature) return;
@@ -1832,7 +1851,7 @@
       addCard(tr.quota5h, headroom(telemetry.primaryUsedPct));
       addCard(tr.quota7d, headroom(telemetry.secondaryUsedPct));
       const note = [telemetry.primaryUsedPct, telemetry.secondaryUsedPct].some(Number.isFinite)
-        ? snapshotLabel(tr.quotaSnapshot, telemetry.quotaTimestamp, lang) : tr.quotaUnavailable;
+        ? quotaLabel(tr, lang) : tr.quotaUnavailable;
       overviewBody.append(cards, el('p', 'cx-prism-overview-note', note));
       return;
     }

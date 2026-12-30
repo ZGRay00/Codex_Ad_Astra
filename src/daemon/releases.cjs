@@ -37,13 +37,14 @@ async function latest(signal, request = fetch) {
 }
 function createReleases(dir, {now = Date.now, request} = {}) {
   const file = path.join(dir, '.prism-releases.json');
-  const state = {auto:true, ignored:null, attempted:0, checked:0, release:null};
+  const state = {auto:true, frequent:false, ignored:null, attempted:0, checked:0, release:null};
   let pending, stopped = false, unsaved = false, manualAt = -Infinity;
   try {
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.size > 16384) throw Error('Invalid cache');
     const saved = JSON.parse(fs.readFileSync(file,'utf8'));
     state.auto = saved.auto === true;
+    state.frequent = saved.frequent === true;
     if (stable(saved.ignored)) state.ignored = saved.ignored;
     // A delta advertised for the old build is not applicable after upgrading.
     if (saved.version === current) {
@@ -65,7 +66,8 @@ function createReleases(dir, {now = Date.now, request} = {}) {
   function check(manual = false) {
     if (stopped || pending) return pending?.promise;
     const time = now();
-    if (manual ? time - manualAt < 10000 : !state.auto || (state.attempted && time >= state.attempted && time - state.attempted < day)) return;
+    const interval = state.frequent ? 15 * 60_000 : day;
+    if (manual ? time - manualAt < 10000 : !state.auto || (state.attempted && time >= state.attempted && time - state.attempted < interval)) return;
     if (manual) manualAt = time;
     state.attempted = time;
     save();
@@ -86,6 +88,8 @@ function createReleases(dir, {now = Date.now, request} = {}) {
     if (msg.op === 'auto' && typeof msg.value === 'boolean' && state.auto !== msg.value) {
       state.auto = msg.value;
       if (!state.auto && pending && !pending.manual) pending.controller.abort();
+    } else if (msg.op === 'frequent' && state.auto && typeof msg.value === 'boolean' && state.frequent !== msg.value) {
+      state.frequent = msg.value;
     } else if (msg.op === 'ignore' && typeof msg.value === 'boolean' && msg.tag === state.release?.tag && newer(msg.tag)) {
       state.ignored = msg.value ? msg.tag : null;
     } else return;
@@ -93,7 +97,7 @@ function createReleases(dir, {now = Date.now, request} = {}) {
   }
   function view() {
     const {auto, release, checked, attempted} = state;
-    return {auto, checked, custom:pkg.prismCustom === true, busy:!!pending, cooldown:now() - manualAt < 10000, failed:!pending && attempted > checked, unsaved,
+    return {auto, frequent:state.frequent, checked, custom:pkg.prismCustom === true, busy:!!pending, cooldown:now() - manualAt < 10000, failed:!pending && attempted > checked, unsaved,
       available:newer(release?.tag) ? release : null, ignored:!!release && release.tag === state.ignored};
   }
   return {check, action, view, stop(){ stopped = true; pending?.controller.abort(); }};

@@ -395,6 +395,13 @@ html[data-cx-prism-theme="light"] .cx-prism-project-overview {
   --cx-prism-heatmap-full: #2169cc;
 }
 
+.cx-prism-release-banner[hidden] { display:none; }
+.cx-prism-release-banner:not([hidden]) {
+  display:block; width:100%; padding:6px 10px; margin-bottom:8px;
+  font:inherit; font-weight:600; text-align:start; cursor:pointer; color:inherit;
+  background:var(--cx-prism-accent-soft); border:0; border-inline-start:3px solid var(--cx-prism-accent);
+}
+
 .cx-prism-overview-toolbar {
   display: flex;
   flex-wrap: wrap;

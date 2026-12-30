@@ -450,6 +450,39 @@ html[data-cx-prism-astra="starfield"] {
     & .ax-ticks::before { content: var(--ax-legend); right: 7vw; top: 12%; opacity: 0.65; }
   }
 
+  /* Home-only letterhead, behind native controls and out of document flow. */
+  & .ax-rhine-imprint { display:none; }
+  & .cx-prism-astra-plate[data-ax-home] {
+    container-type:size;
+    --ax-calm:radial-gradient(ellipse at center,#0005,#000);
+    &::after { content:'RHINE LAB   /   TRM-01   //   ORBITAL PLATE'; }
+    @container (min-width: 690px) and (min-height: 690px) {
+      & .ax-rhine-imprint {
+        position:absolute; inset:8% 0 auto; margin:auto; width:min(71%,720px);
+        display:grid; grid-template-columns:auto 1fr; align-items:center; gap:5px 16px;
+        padding:11px 0; border-bottom:1px solid var(--ax-sideBorder);
+        background:var(--ax-tri) left top/88px 3px no-repeat;
+        font:500 10px/1.4 var(--ax-mono); letter-spacing:.1em; color:var(--ax-ink2);
+        & span:first-child { font:650 20px/1 var(--ax-display); letter-spacing:.11em; color:var(--ax-accentStrong); }
+        & span:nth-child(2) { grid-row:2; letter-spacing:.25em; }
+        & span:nth-child(n+3) { text-align:right; }
+        & span:nth-child(3)::after { content:''; display:inline-block; width:64px; height:11px; margin-left:12px; background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px,currentColor 8px 10px,transparent 10px 14px); }
+      }
+    }
+  }
+  & [data-cx-prism-astra-surface] .cx-prism-project-overview {
+    --cx-prism-heatmap-full:var(--ax-accentStrong);
+    border-radius:8px; background:var(--ax-tri) left top/100% 2px no-repeat,var(--ax-panel);
+    font-family:var(--ax-label);
+    &::before { content:'\25c6   RHINE LAB    //    ACTIVITY LOG'; display:block; white-space:pre; margin:0 0 10px; color:var(--ax-accentStrong); font:600 10px/1.3 var(--ax-mono); letter-spacing:.09em; }
+    & .cx-prism-overview-card { border-radius:3px; border-left:2px solid var(--ax-sideBorder); }
+    & .cx-prism-overview-card strong { font-family:var(--ax-mono); }
+    & .cx-prism-overview-toolbar :is(button,select) { border-radius:4px; }
+    & .cx-prism-overview-toolbar button[aria-pressed=true] { background:var(--ax-rowActiveBg); color:var(--ax-rowActiveInk); }
+    & .cx-prism-overview-day { border-radius:1px; height:clamp(5px,1.2vh,10px); }
+    @media(max-height:700px) { &::before { display:none; } }
+  }
+
   /* Text styles only on real transcript markers. Preserve semantic content,
    * embedded editors, syntax colours and all native edit/copy controls. */
   @scope (& [data-cx-prism-astra-surface]) to (:is([data-cx-prism-ignore], [data-cx-prism-composer],

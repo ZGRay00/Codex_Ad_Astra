@@ -39,10 +39,10 @@ function detachOwned(session) {
 
 // A cache belongs to one collection policy. Never let a disabled collector
 // see a newly appended row, or reuse a task-free checkpoint after re-enabling.
-function readers(dir, assets) {
+function readers(dir, assets, watchQuota = false) {
   const names=assets.graph.runtime;
   const flags={mission:names.includes('astra-dock.js'),capsule:names.includes('astra-capsule.js'),usage:assets.graph.usage};
-  const projectOverview=createProjectOverview(dir, flags);
+  const projectOverview=createProjectOverview(dir, {...flags, watchQuota});
   return {projectOverview,readWindow:createWindowReader(dir,projectOverview.cache, flags)};
 }
 function makeBoard(assets){
@@ -292,11 +292,12 @@ function startDaemon(options = {}) {
   let lastAssets = loadRuntimeAssets(lastConfig);
   let lastConfigHash = sha256(JSON.stringify(lastConfig));
   let board=makeBoard(lastAssets);
-  let {projectOverview,readWindow}=readers(options.sessionsDir,lastAssets);
+  let {projectOverview,readWindow}=readers(options.sessionsDir,lastAssets,true);
   function selectAssets(next) {
     const policy=a=>[a.astra,a.graph.usage,...a.graph.runtime.filter(n=>n==='astra-dock.js'||n==='astra-capsule.js')].join(':');
     if (policy(next)!==policy(lastAssets)) {
-      ({projectOverview,readWindow}=readers(options.sessionsDir,next));
+      projectOverview.stopWatching();
+      ({projectOverview,readWindow}=readers(options.sessionsDir,next,true));
       projectRef=projectHash=undefined;
     }
     const needBoard=next.graph.flags.fleet && next.graph.runtime.includes('astra-dock.js');
@@ -502,6 +503,7 @@ function startDaemon(options = {}) {
       void releases.check(); // Do not block rendering on the network.
       tel.prismRelease = releases.view();
     }
+    tel.quotaStale = Date.now() - Date.parse(tel.quotaTimestamp) >= 5 * 60_000;
     if(!assets.graph.usage)delete tel.usage;
     if(!assets.astra || lastConfig.astraCapsule==='off')tel.capsule=null;
     const usageHistory = projectOverview.getHistory?.() ?? null;
@@ -670,6 +672,7 @@ function startDaemon(options = {}) {
   function stop() {
     running = false;
     releases?.stop();
+    projectOverview.stopWatching();
     clearTimeout(timer);
     for (const ent of sessions.values()) disconnected(ent);
     sessions.clear();

@@ -28,7 +28,7 @@
 
   // One wall-clock check per minute while scheduled. Recompute on resume rather
   // than adding 24h, which would miss DST, clock adjustments and zone changes.
-  function scheduler(config, resync) {
+  function scheduler(config, resync, tryOpening) {
     let timer = 0, last;
     function refresh() {
       G.clearTimeout(timer);
@@ -39,6 +39,7 @@
       timer = G.setTimeout(check, 60000 - now.getSeconds()*1000 - now.getMilliseconds() + 20);
     }
     function check() {
+      tryOpening();
       const cfg = config();
       if (cfg.astraSchedule === 'on' && phase(cfg, false) !== last) resync();
       refresh();
@@ -117,10 +118,17 @@
   .as-foot{min-height:68px;background:var(--ax-elev);border-top:1px solid var(--edge);justify-content:flex-end}
   .as-foot small{margin-right:auto;letter-spacing:0;color:var(--muted)}
   .as-foot .as-apply{background:var(--ax-rowActiveBg);color:var(--ax-rowActiveInk);font-weight:650;padding-inline:22px}
-  .ax-intro{width:min(490px,100vw - 32px);text-align:center;padding:32px;background:var(--ax-tri) top/100% 4px no-repeat,var(--ax-elev);max-height:95dvh;overflow:auto}
-  .ax-intro .as-seal{margin:0 auto 18px;animation:ax-rise 1.5s ease-out both}
-  .ax-intro strong{display:block;font:620 32px var(--ax-display);letter-spacing:.12em}
-  .ax-intro p{margin:8px 0 24px;color:var(--signal)}
+  .ax-intro[open]{display:grid;justify-items:center;align-content:safe center;width:100vw;height:100dvh;border:0;border-radius:0;text-align:center;padding:24px;overflow:auto;isolation:isolate;background:var(--ax-grid),var(--ax-bg);background-size:var(--ax-gridSize);animation:ax-arrive 1.9s ease both}
+  .ax-intro::backdrop{background:transparent}
+  .ax-intro::before{content:'';position:absolute;inset:0;margin:auto;width:72vw;height:38vmin;border:1px solid color-mix(in srgb,var(--signal) 42%,transparent);border-radius:50%;transform:rotate(-15deg);z-index:-1;background:radial-gradient(ellipse,var(--ax-bg) 30%,transparent 71%)}
+  .ax-intro::after{content:'';position:absolute;inset:auto 0 0;height:4px;background:var(--ax-tri);transform-origin:left;animation:ax-sweep 1.62s ease-out both}
+  .ax-intro small{font:600 11px var(--ax-mono);letter-spacing:.15em;color:var(--signal)}
+  .ax-intro .as-seal{margin:0 auto 26px;animation:ax-rise 1.5s ease-out both}
+  .ax-intro strong{display:block;font:620 clamp(30px,6vw,88px)/1.3 var(--ax-display);letter-spacing:.12em;text-indent:.12em}
+  .ax-intro p{margin:8px 0 24px;letter-spacing:.25em}
+  .ax-intro button{font:500 12px var(--ax-mono);border-radius:3px}
+  @keyframes ax-arrive{0%,100%{opacity:0}12%,85%{opacity:1}}
+  @keyframes ax-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
   @keyframes ax-rise{from{transform:rotate(-100deg) scale(.7)}to{transform:rotate(0) scale(1.1)}}
   @media (max-width:830px){.as-controls,.as-preview,.ax-modules{padding:15px}.as-cards button{padding:7px;column-gap:6px}.as-swatch{width:30px;height:34px}.as-head,.as-nav,.as-foot{padding-inline:15px}.as-cards b{font-size:13px}}
   @media (max-width:730px){
@@ -204,11 +212,12 @@
       G.clearTimeout(introTimer);
       if (intro) { intro.close(); intro.remove(); intro=null; }
     }
-    function prologue() {
+    function prologue(previewOnly=false) {
       if (intro || document.hidden || !motion(config()) || document.querySelector('dialog:modal')) return;
       intro=el('dialog','ax-intro'); intro.setAttribute('aria-label','Ad Astra');
-      intro.append(el('i','as-seal'),el('strong','','AD ASTRA'),el('p','',t('穿过长夜，抵达群星。','Through the night, to the stars.')),button(t('跳过','Skip'),skip));
+      intro.append(el('i','as-seal'),el('small','','RHINE LAB  //  LONE TRAIL'),el('strong','','AD ASTRA'),el('p','',t('穿过长夜，抵达群星。','Through the night, to the stars.')),button(t('跳过','Skip'),skip));
       intro.oncancel=e=>{e.preventDefault();skip()};
+      intro.previewOnly=previewOnly;
       shadow.append(intro); intro.showModal(); introTimer=G.setTimeout(skip,1900);
     }
     const isOpen=()=>Boolean(dialog?.open);
@@ -309,6 +318,8 @@
         field('astraGlass',t('面板质感','Surface'),[['solid',t('实色','Solid')],['soft',t('柔光','Soft')],['clear',t('通透','Clear')]]);
         note(t('字体与密度仅调整对话正文，不改变代码字体或输入框。','Type and density apply to conversation text, not code or the editor.'));
         field('astraIntro',t('启动时播放序幕','Play opening on startup'));
+        const replay=button(t('预览开屏动画','Preview opening'),()=>prologue(true));
+        replay.disabled=!motion(config()); controls.append(replay);
         note(t('可按 Esc 跳过。低动效、性能优先或强制颜色模式下不播放。','Press Esc to skip. Reduced motion, performance mode or forced colors skip the opening.'));
       } else {
         title(4,t('星空轨迹','Sky choreography'));
@@ -371,15 +382,20 @@
       if (!dialog.open) {dialog.showModal();dialog.querySelector('[aria-current]').focus({preventScroll:true});}
       return true;
     }
-    const schedule=scheduler(config,()=>{resync(); update?.();});
+    function tryOpening() {
+      if (!first || disposed || !shadow.host.isConnected) return;
+      // Electron can mount before the first window becomes visible.
+      const enabled = !isOpen() && config().astraIntro==='on' && motion(config());
+      if (enabled && document.hidden) return;
+      first=false;
+      if (enabled) prologue();
+    }
+    const schedule=scheduler(config,()=>{resync(); update?.();},tryOpening);
     function refresh() {
       if (disposed) return;
       schedule.refresh();
-      if (first && shadow.host.isConnected) {
-        first=false;
-        if (!isOpen() && config().astraIntro==='on') prologue();
-      }
-      if (intro && (!motion(config()) || config().astraIntro!=='on')) skip();
+      tryOpening();
+      if (intro && (!motion(config()) || (!intro.previewOnly && config().astraIntro!=='on'))) skip();
       if (isOpen() && language!==lang()) render(); else update?.();
     }
     quiet.addEventListener('change',refresh);

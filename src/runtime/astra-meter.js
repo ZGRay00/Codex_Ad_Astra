@@ -35,7 +35,7 @@
       const words = lang === 'zh-CN' ? ['5h 剩余', '7d 剩余', '上次缓存命中', '会话', '上下文剩余'] :
         ['5h left', '7d left', 'Last cache hit', 'Session', 'Context left'];
       const pct = value => Number.isFinite(value) ? `${Math.floor(Math.max(0, Math.min(100, value)))}%` : '—';
-      const left = used => Number.isFinite(used) ? pct(100 - used) : '—';
+      const left = used => Number.isFinite(used) ? (t.quotaStale ? '◷ ' : '') + pct(100 - used) : '—';
       const values = [left(t.primaryUsedPct), left(t.secondaryUsedPct), pct(hit),
         t.available && Number.isFinite(t.sessionTotalTokens) ? fmt(t.sessionTotalTokens) + ' tok' : '—', pct(remaining)];
       for (const [i, n] of slots.entries()) {

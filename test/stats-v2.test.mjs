@@ -71,6 +71,32 @@ function fixture(t) {
   return { dir, archive, put, metrics, advance: ms => { now += ms; } };
 }
 
+test('home follows new and appended rollouts before the minute scan without rescanning history', async t => {
+  const {dir,put,metrics,advance}=fixture(t);
+  let notify, closed=0;
+  t.mock.method(fs,'watch',(root,options,callback)=>{
+    assert.equal(root,dir);assert.equal(options.recursive,true);notify=callback;
+    return {close(){closed++},on(){}};
+  });
+  t.mock.method(fs.promises,'lstat',async()=>({isFile:()=>true}));
+  put(A,header(A)+token(2,1,quota(79)));
+  const overview=createProjectOverview(dir,{watchQuota:true});
+  const read=createWindowReader(dir,overview.cache);
+  await overview.refresh();const lists=metrics.lists;
+  assert.equal((await read(null)).primaryUsedPct,79);
+  const b=put(B,header(B)+token(3,2,quota(0)));
+  const name=path.relative(dir,b.name);
+  notify('rename',name);notify('change',name);await overview.refresh();
+  assert.equal((await read(null)).primaryUsedPct,0);
+  b.append(token(null,3,quota(7)));notify('change',name);await overview.refresh();
+  assert.equal((await read(null)).primaryUsedPct,7);
+  assert.equal(metrics.lists,lists);assert.equal(metrics.opens,3);
+  b.append(token(null,4,quota(15)));advance(2000);await overview.refresh();
+  assert.equal((await read(null)).primaryUsedPct,15);
+  assert.equal(metrics.lists,lists);assert.equal(metrics.opens,4);
+  overview.stopWatching();assert.equal(closed,1);
+});
+
 function item(key, kind = 'active', archive) {
   const attrs = { 'data-app-action-sidebar-thread-id': key, ['data-app-action-sidebar-thread-' + kind]: 'true',
     'data-sidebar-archive-thread-id': archive, 'aria-current': kind === 'current' ? 'page' : null };

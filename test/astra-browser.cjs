@@ -167,7 +167,7 @@ const report=[];
  await expr(`sh('.prism-release').open=true`);await frames();
  assert.equal(await expr(`sh('.prism-release a').href`),`https://github.com/ZGRay00/Codex_Ad_Astra/releases/download/v1.1.0/Prism-Astra-v${require('../package.json').version}-to-v1.1.0-delta.zip`);
  await shot('release-preview');
- for (const op of ['check','auto','ignore']) {
+ for (const op of ['check','auto','frequent','ignore']) {
    const sent=await expr(`sh('.prism-release [data-op="${op}"]').click();rpc.at(-1)`);
    assert.equal(sent.action,'release');assert.equal(sent.op,op);
    if(op==='ignore')assert.equal(sent.tag,'v1.1.0');
@@ -239,5 +239,29 @@ const report=[];
  assert(await expr(`clientBefore===__codexPrism&&railBefore.isConnected&&!document.querySelector('.ax-mission')&&document.querySelectorAll('canvas.ax-sky').length===1`));
  console.log('Preview x4, duplicate editor, background replacement, lost plate, search jump: same client + rail, draft intact, stale data rejected');
  assert(await expr(b.buildTeardownExpression()));console.log('R10: guard, expiry, recovery passed');
+ await resize(1536,940);
+ await expr(`document.querySelector('#row').remove();const home=document.querySelector('main section'); home.removeAttribute('data-app-action-timeline-scroll');home.replaceChildren();home.style.cssText='display:grid;align-content:end;text-align:center;padding-bottom:48px;font-size:26px';home.textContent='你想让我们在 orbit-lab 中构建什么？';true`);
+ const days={};
+ for(let i=0;i<95;i++){
+   const date=new Date();date.setDate(date.getDate()-i);
+   const tokens=(i*79%113)**2*740;
+   if(tokens)days[date.toLocaleDateString('sv-SE')]={sessions:1,messages:42,tokens,input:tokens,cached:tokens*.92,models:{'gpt-6.3-astra':tokens}};
+ }
+ await mount({...cfg,astraIntro:'on'},{threadId:null,projects:[{id:'demo',label:'orbit-lab',days}],secondaryUsedPct:79,quotaStale:true});
+ await frames();assert(await expr(`!!sh('.ax-intro')?.open`));
+ await expr(`sh('.ax-intro').getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=1150});true`);
+ await shot('rhine-intro');await expr(`sh('.ax-intro button').click();true`);await frames();
+ assert(await expr(`sh('.ax-week').innerText.includes('◷') && document.querySelector('.ax-rhine-imprint').offsetWidth>0`));
+ await delta({threadId:null,secondaryUsedPct:7,quotaStale:false});
+ assert(await expr(`sh('.ax-week').innerText.includes('93%') && !sh('.ax-week').innerText.includes('◷')`));
+ await shot('rhine-home');
+ await delta({threadId:null,prismRelease:release});
+ assert(await expr(`document.querySelector('.cx-prism-release-banner').offsetWidth>0`));
+ assert(await expr(`document.querySelector('.cx-prism-release-banner').click();sh('.drawer').matches(':popover-open') && sh('.prism-release').open`));
+ await delta({threadId:null,prismRelease:{...release,ignored:true}});
+ assert(await expr(`document.querySelector('.cx-prism-release-banner').hidden`));
+ await resize(480,700);
+ assert(await expr(`!document.querySelector('.ax-rhine-imprint').offsetWidth && document.querySelector('.ComposerLayoutRoot').getBoundingClientRect().bottom<=innerHeight`));
+ assert(await expr(b.buildTeardownExpression()));
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(folder,'layouts.json'),JSON.stringify(report,null,2));console.log('layouts:',report.length,'keyboard:',report.filter(r=>r.open!==null).length,'lifecycle: passed');
 })().catch(e=>{console.error(e,errors);process.exitCode=1}).finally(()=>{sessionId=undefined;void call('Browser.close')});

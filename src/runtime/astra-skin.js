@@ -109,6 +109,14 @@
     const ticks = document.createElement('div');
     ticks.className = 'ax-ticks';
     layer.appendChild(ticks);
+    const imprint = document.createElement('div');
+    imprint.className = 'ax-rhine-imprint';
+    for (const text of ['RHINE LAB', '莱茵生命  /  孤星工作组', 'RL–01   //   TRIMOUNT', 'LONE TRAIL   ·   ARCHIVE TERMINAL']) {
+      const item = document.createElement('span');
+      item.textContent = text;
+      imprint.appendChild(item);
+    }
+    layer.appendChild(imprint);
     return layer;
   }
 
@@ -130,7 +138,7 @@
     }
   }
 
-  function sync(phase, animate, config = {}) {
+  function sync(phase, animate, config = {}, home = false) {
     if (!phases.includes(phase)) return teardown();
     const { astraPalette, astraGlass, astraFont, astraDensity, astraPath } = config;
     const base = phase === 'lunar' || phase === 'starfield';
@@ -157,6 +165,7 @@
       surface.appendChild(plate);
       sky = G.__cxAstraSkin.createSky?.(plate, surface);
     }
+    if (plate.hasAttribute('data-ax-home') !== home) plate.toggleAttribute('data-ax-home', home);
     sky?.sync(phase, animate, config);
     if (plate.hasAttribute('data-ax-motion') !== Boolean(movingSky)) {
       plate.toggleAttribute('data-ax-motion', Boolean(movingSky));

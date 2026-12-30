@@ -49,11 +49,11 @@ test('R14 rejects untrusted settings, limits speed and star count and does not e
   for(const file of ['studio','sky'])assert.doesNotMatch(source(file),/\b(?:fetch|eval|Function|WebSocket|XMLHttpRequest|localStorage|sessionStorage)\b|innerHTML|https:|\.src\s*=/);
 });
 
-function harness(initial={}, startup=true) {
+function harness(initial={}, startup=true, hidden=false) {
   const handlers=new Map(), timers=new Map(), nodes=new Set();
   let seq=0, hour=6, changes=0;
   const events={addEventListener:(k,fn)=>handlers.set(k,fn),removeEventListener(k,fn){assert.equal(handlers.get(k),fn);handlers.delete(k)}};
-  const media={...events,matches:false}, doc={...events,hidden:false,querySelector:()=>null,
+  const media={...events,matches:false}, doc={...events,hidden,querySelector:()=>null,
     createElement:()=>({append(){},remove(){nodes.delete(this)},setAttribute(){},showModal(){this.open=true},close(){this.open=false}})};
   const context={...events,document:doc,Date:class {getHours(){return hour}getSeconds(){return 59}getMilliseconds(){return 710}},matchMedia:()=>media,
     setTimeout(fn,ms){timers.set(++seq,{fn,ms});return seq},clearTimeout:id=>timers.delete(id)};
@@ -79,6 +79,13 @@ test('R14 schedule owns one aligned timeout, handles forward/backward jumps, hid
   h.hour=15; h.doc.hidden=false;h.handlers.get('visibilitychange')();assert.equal(h.changes,3);
   h.hour=21;h.handlers.get('pageshow')();assert.equal(h.changes,4);
   h.cfg.astraSchedule='off';h.api.refresh();assert.equal(h.timers.size,0);h.destroy();
+});
+
+test('hidden startup retains the opening until first visible frame only',()=>{
+  const h=harness({astraIntro:'on'},true,true);assert(!h.intro);
+  h.handlers.get('focus')();assert(!h.intro);
+  h.doc.hidden=false;h.handlers.get('visibilitychange')();assert(h.intro.open);
+  h.tick();h.handlers.get('focus')();assert(!h.intro);h.destroy();
 });
 
 test('R14 prologue is opt-in, once on startup, skippable, timed, disabled on remount or reduced motion',()=>{

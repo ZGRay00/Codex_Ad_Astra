@@ -443,6 +443,44 @@ function createProjectOverview(sessionsDir = getCodexSessionsDir(), flags = {}) 
   cache.readCompressed = createCompressedReader(flags);
   const index = createArchiveIndex(cache.readCompressed);
   let snapshot = null, history = null, nextRefresh = 0, pending;
+  // Windows may keep mtime unchanged while Codex holds a rollout open.
+  // Coalesce hints until the next verified window tick, not a full history scan.
+  let watcher, draining, nextProbe = 0;
+  const dirty = new Set(), recent = new Set();
+  function remember(file) {
+    recent.delete(file);
+    recent.add(file);
+    if (recent.size > 8) recent.delete(recent.values().next().value);
+  }
+  function stopWatching() {
+    watcher?.close();
+    watcher = null;
+    dirty.clear();
+  }
+  function watchQuota() {
+    if (watcher) return;
+    try {
+      watcher = fs.watch(sessionsDir, {recursive:true, persistent:false}, (_, name) => {
+        if (!name || !/^rollout-.*\.jsonl$/i.test(path.basename(name))) return;
+        const file = path.join(sessionsDir, name);
+        if (!path.relative(sessionsDir, file).startsWith('..')) { dirty.add(file); remember(file); }
+      });
+      watcher.on('error', stopWatching);
+    } catch { /* The periodic index remains available without change notifications. */ }
+  }
+  async function drain() {
+    const batch = [...dirty];
+    dirty.clear();
+    for (const file of batch) {
+      try {
+        const stat = await fs.promises.lstat(file);
+        if (!stat.isFile()) continue;
+        const entry = cache.peek(file);
+        if (entry && entry.size === stat.size && entry.ctime === stat.ctimeMs && entry.mtime === stat.mtimeMs) continue;
+        await cache.read(file);
+      } catch { /* Rename, deletion or concurrent write: periodic scan reconciles. */ }
+    }
+  }
   async function collect() {
     let retry = true;
     try {
@@ -472,6 +510,12 @@ function createProjectOverview(sessionsDir = getCodexSessionsDir(), flags = {}) 
         }
         if (!accept(candidate, entry)) partial = true;
       }
+      if (flags.watchQuota) {
+        const live = paths.filter(p => p.tier === 0 && cache.peek(p.file));
+        live.sort((a,b) => cache.peek(a.file).ctime - cache.peek(b.file).ctime);
+        recent.clear();
+        for (const {file} of live.slice(-8)) remember(file);
+      }
       const status = await index([...archives.keys()], (file, entry) => accept(archives.get(file), entry));
       if (failed) console.warn(`Project overview: ${failed} rollout(s) temporarily unreadable; retrying in 5s`);
       const projects = new Map();
@@ -495,12 +539,19 @@ function createProjectOverview(sessionsDir = getCodexSessionsDir(), flags = {}) 
     }
   }
   async function refresh() {
+    // Windows can also defer directory notifications until the writer closes.
+    if (recent.size && Date.now() >= nextProbe) {
+      nextProbe = Date.now() + 2000;
+      for (const file of recent) dirty.add(file);
+    }
+    if (dirty.size && !draining) draining = drain().finally(() => { draining = null; });
     if (pending) return pending;
-    if (Date.now() < nextRefresh) return;
+    if (Date.now() < nextRefresh) return draining;
+    if (flags.watchQuota) watchQuota();
     pending = collect().finally(() => { pending = null; });
     return pending;
   }
-  return { refresh, cache, getSnapshot: () => snapshot, getHistory: () => history };
+  return { refresh, cache, stopWatching, getSnapshot: () => snapshot, getHistory: () => history };
 }
 
 module.exports = { createProjectOverview, summarizeRollout, createRolloutCache, createCompressedReader, listRollouts, listSessionRollouts };

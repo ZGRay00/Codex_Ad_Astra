@@ -49,6 +49,18 @@ test('one fixed unauthenticated request for all windows, cached across restarts;
   await u.action({op:'check'});await u.action({op:'check'});assert.equal(calls,3);
   time+=10001;await u.action({op:'check'});assert.equal(calls,4);
 });
+test('15-minute alerts are opt-in, persistent and respect the automatic check switch',async t=>{
+  const dir=fixture(t);let time=Date.now(),calls=0;
+  const opts={now:()=>time,request:async()=>{calls++;return Response.json(payload())}};
+  let u=createReleases(dir,opts);await u.check();
+  time+=900000;await u.check();assert.equal(calls,1);
+  u.action({op:'frequent',value:true});await u.check();assert.equal(calls,2);u.stop();
+  u=createReleases(dir,opts);assert(u.view().frequent);
+  time+=899999;await u.check();assert.equal(calls,2);
+  time++;await u.check();assert.equal(calls,3);
+  u.action({op:'auto',value:false});time+=day;await u.check();assert.equal(calls,3);u.stop();
+});
+
 test('offline failures retain cached result and do not retry on every tick',async t=>{
   const dir=fixture(t);let time=Date.now(),calls=0;
   const opts={now:()=>time,request:async()=>++calls===1?Response.json(payload()):new Response('',{status:403})};
