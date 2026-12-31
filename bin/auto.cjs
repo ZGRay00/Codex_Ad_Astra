@@ -60,6 +60,9 @@ function compile(dir, app) {
   const output=path.join(dir,'PrismResident.exe');
   const compiler=path.join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
   const args=['/nologo','/noconfig','/reference:System.dll','/reference:System.Core.dll','/target:winexe','/platform:x64','/codepage:65001',`/out:${output}`];
+  const wpf=path.join(path.dirname(compiler),'WPF');
+  for(const dll of ['WindowsBase','PresentationCore','PresentationFramework'])args.push(`/reference:${path.join(wpf,dll+'.dll')}`);
+  args.push('/reference:System.Xaml.dll');
   const data=icon(app);
   if(data) {
     const ico=path.join(dir,'shell.ico');fs.writeFileSync(ico,data,{flag:'wx'});args.push(`/win32icon:${ico}`);

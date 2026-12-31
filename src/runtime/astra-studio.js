@@ -214,6 +214,18 @@
     ['天亮以前，再看一眼月亮。','One last look at the moon before dawn.']
   ];
 
+  const allowsMotion = cfg => cfg.performanceMode!=='performance' && !['subtle','off'].includes(cfg.motionLevel);
+  function pickOpening(prior) {
+    const skipPrior=Number.isInteger(prior) && prior>=0 && prior<openings.length;
+    const pick=Math.floor(Math.random()*(openings.length-(skipPrior?1:0)));
+    return skipPrior && pick>=prior ? pick+1 : pick;
+  }
+  // The supervised launcher shares the schedule, settings and copy, not the DOM.
+  if (typeof document==='undefined' && typeof module!=='undefined') {
+    module.exports={dark,allowsMotion,pickOpening,openings};
+    return;
+  }
+
   function create({shadow,config,patch,lang,dismiss,resync,modules,baseDark,startup=true,openingIndex}) {
     let lastOpening;
     let dialog, intro, introTimer, disposed=false, first=startup, page='phase', edits={}, simHour, language;
@@ -221,7 +233,7 @@
     shadow.append(sheet);
     const t=(zh,en)=>lang().startsWith('zh')?zh:en;
     const quiet=G.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
-    const motion=cfg=> !quiet.matches && cfg.performanceMode!=='performance' && !['subtle','off'].includes(cfg.motionLevel);
+    const motion=cfg=> !quiet.matches && allowsMotion(cfg);
     function skip() {
       G.clearTimeout(introTimer);
       if (intro) { intro.close(); intro.remove(); intro=null; }
@@ -229,10 +241,7 @@
     function prologue(previewOnly=false) {
       if (intro || document.hidden || !motion(config()) || document.querySelector('dialog:modal')) return;
       intro=el('dialog','ax-intro'); intro.setAttribute('aria-label','Ad Astra');
-      const prior=lastOpening ?? openingIndex?.();
-      const skipPrior=Number.isInteger(prior) && prior>=0 && prior<openings.length;
-      const pick=Math.floor(Math.random()*(openings.length-(skipPrior?1:0)));
-      lastOpening=skipPrior && pick>=prior ? pick+1 : pick;
+      lastOpening=pickOpening(lastOpening ?? openingIndex?.());
       intro.append(el('i','as-seal'),el('small','','RHINE LAB  //  LONE TRAIL'),el('strong','','AD ASTRA'),el('p','',t(...openings[lastOpening])),button(t('跳过','Skip'),skip));
       intro.oncancel=e=>{e.preventDefault();skip()};
       intro.previewOnly=previewOnly;

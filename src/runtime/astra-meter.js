@@ -30,7 +30,9 @@
     });
     const vial = element('span', 'vial');
     vial.setAttribute('aria-hidden', 'true');
-    button.replaceChildren(...slots.map(v => v.slot), vial);
+    const readings = element('span', 'readings');
+    readings.append(...slots.slice(0, 4).map(v => v.slot));
+    button.replaceChildren(readings, slots[4].slot, vial);
     function render(t, lang, fmt, remaining, hit) {
       const words = lang === 'zh-CN' ? ['5h 剩余', '7d 剩余', '上次缓存命中', '会话', '上下文剩余'] :
         ['5h left', '7d left', 'Last cache hit', 'Session', 'Context left'];

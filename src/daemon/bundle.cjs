@@ -52,14 +52,14 @@ function loadRuntimeAssets(config) {
   return cachedAssets;
 }
 
-function buildFullMountExpression(assets, config, telemetry, daemon = false) {
+function buildFullMountExpression(assets, config, telemetry, daemon = false, openingHandled = false) {
   const cssJson = serializeJsonForEval(assets.css);
   const cfgJson = serializeJsonForEval(config);
   const telJson = serializeJsonForEval(telemetry);
   const hashJson = serializeJsonForEval(assets.hash);
 
   return `(() => {
-    const prismStartup = !globalThis.__codexPrism;
+    const prismStartup = ${!openingHandled} && !globalThis.__codexPrism;
     const restorePage = globalThis.__codexPrism?.activePanel?.();
     const restoreStudio = globalThis.__codexPrism?.isStudioOpen?.();
     if (globalThis.__codexPrism && typeof globalThis.__codexPrism.teardown === 'function') {

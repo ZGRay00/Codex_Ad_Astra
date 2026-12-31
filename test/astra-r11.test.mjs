@@ -79,15 +79,19 @@ test('R11: login idle does not poll CDP; presence wakes; cold shell precedes tel
   t.mock.method(CdpSession,'connect',async()=>({closed:false,on(){},send:async()=>{},close(){this.closed=true;},evaluate:async exp=>{
     if(exp.startsWith('/*prism:inspect*/'))return ready?{code:'READY',healthy:mounted,id:null}:{code:'WAIT_COMPOSER'};
     if(exp.includes('globalThis.__CODEX_PRISM_INIT_TELEMETRY__ = ')){
+      assert(exp.includes('const prismStartup = false && !globalThis.__codexPrism;'));
       assert(exp.includes('globalThis.__CODEX_PRISM_INIT_TELEMETRY__ = {"threadId":null};'));events.push('paint');mounted=true;return {mounted:true,styleMounted:true};
     }
     if(exp.includes('updateTelemetry'))events.push('delta');return true;
   }}));
-  const daemon=startDaemon({configPath:at('config.json'),sessionsDir:at('sessions'),port:9351,resident:true,autoLaunch:false,wakeOnStart:false,log(){},onHealthyBridge(){events.push('ready');}});
+  const handoffs=[];
+  const daemon=startDaemon({configPath:at('config.json'),sessionsDir:at('sessions'),port:9351,resident:true,autoLaunch:false,wakeOnStart:false,log(){},
+    onInitialMount(){handoffs.push([...events]);},onHealthyBridge(){events.push('ready');}});
   try{
     await next.fn();assert.equal(gets,0);assert.equal(next.ms,60000);daemon.bridgeAppeared();assert.equal(next.ms,0);
     await next.fn();assert.deepEqual(events,[]);assert(next.ms<=200);ready=true;await next.fn();await next.fn();
     assert.deepEqual(events.slice(0,3),['paint','delta','ready']);assert.equal(events.filter(x=>x==='paint').length,1);
+    assert.deepEqual(handoffs,[['paint']]);
     const n=gets;daemon.idle();await next.fn();assert.equal(gets,n);
   }finally{daemon.stop();}
 });

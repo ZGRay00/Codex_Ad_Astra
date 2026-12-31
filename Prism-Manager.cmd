@@ -5,7 +5,7 @@ set "NODE_PATH="
 set "NoDefaultCurrentDirectoryInExePath=1"
 pushd "%SystemRoot%\System32" || exit /b 1
 echo.
-echo   AD ASTRA  /  v1.0.5    -    Current Windows user
+echo   AD ASTRA  /  v1.0.6    -    Current Windows user
 echo   1 Install     2 Diagnose      3 Export settings     4 Import settings
 echo   5 Update / rollback from external copy   6 Uninstall   7 Shortcuts / pause   0 Exit
 "%SystemRoot%\System32\choice.exe" /c 01234567 /n /m "Choose: "

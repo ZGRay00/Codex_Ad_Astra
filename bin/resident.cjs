@@ -6,10 +6,28 @@ const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { startDaemon, launchCodexWithBridge } = require('../src/daemon/service.cjs');
 const { discoverActiveBridge, detectLockedThreadWriterFiles, detectLockedCodexProfiles } = require('../src/cdp/discovery.cjs');
-const { DEFAULT_CONFIG_PATH } = require('../src/config/store.cjs');
+const { DEFAULT_CONFIG_PATH, readConfig } = require('../src/config/store.cjs');
 const { available } = require('../src/daemon/ownership.cjs');
 const root = path.dirname(DEFAULT_CONFIG_PATH);
-function coordinator({ launch, allowed, signal }) {
+// Only a real spawn gets an opening. The private pipe carries a fixed Studio
+// caption, not a config snapshot or data from a conversation.
+function coldOpening(signal, config=readConfig) {
+  let prior;
+  return () => {
+    try {
+      const cfg=config();
+      if (cfg.workspaceSkin!=='astra' || cfg.astraIntro!=='on') return;
+      const {dark,allowsMotion,pickOpening,openings}=require('../src/runtime/astra-studio.js');
+      if (!allowsMotion(cfg)) return;
+      const mode=dark(cfg,false)?'D':!dark(cfg,true)?'L':({light:'L',dark:'D'}[cfg.themeOverride]||'A');
+      const zh=cfg.language==='zh-CN'||(cfg.language==='auto'&&Intl.DateTimeFormat().resolvedOptions().locale.startsWith('zh'));
+      prior=pickOpening(prior);
+      const text=Buffer.from(openings[prior][zh?0:1]).toString('base64');
+      signal(`INTRO ${mode} ${zh?'zh':'en'} ${cfg.astraFps} ${text}`);
+    } catch { /* An unavailable opening must never block the app. */ }
+  };
+}
+function coordinator({ launch, allowed, signal, opening }) {
   let pending = false, stopped = false;
   return {
     stop() { stopped = true; },
@@ -19,7 +37,7 @@ function coordinator({ launch, allowed, signal }) {
       try {
         if (!allowed()) { signal('BUSY'); return false; }
         const result = await launch({resident:true, wakeOnStart:false, triggerSingletonWake:false,
-          canLaunch:() => !stopped && allowed(), onSpawn() { signal('STARTING'); }});
+          canLaunch:() => !stopped && allowed(), onSpawn() { signal('STARTING'); opening?.(); }});
         if (stopped) return false;
         if (result.ok) { signal('BRIDGE'); return true; }
         signal(result.reason?.startsWith('CODEX_BUSY') ? 'BUSY' : 'WAIT');
@@ -164,9 +182,11 @@ function main() {
       const child=spawn(path.join(root,'PrismResident.exe'),['--open'],{cwd:root,windowsHide:true,stdio:'ignore'});
       child.on('error',()=>signal('WAIT'));child.unref();
     }});
-  const daemon = startDaemon({ autoLaunch:false, wakeOnStart:false, resident:true, onHealthyBridge(key,v){ recovery.healthy(key,v); signal('MOUNTED'); }, log(){} });
+  const daemon = startDaemon({ autoLaunch:false, wakeOnStart:false, resident:true,
+    onInitialMount(){ signal('PAINTED'); },
+    onHealthyBridge(key,v){ recovery.healthy(key,v); signal('MOUNTED'); }, log(){} });
   function signal(value) { if (!ending) process.stdout.write(value+'\n'); }
-  const gate = coordinator({allowed:() => absent && !ending && unlocked(), signal,
+  const gate = coordinator({allowed:() => absent && !ending && unlocked(), signal, opening:coldOpening(signal),
     launch: options => launchCodexWithBridge({...options, exePath:alias,log(){}}) });
   // Only the outer Windows guard can recover a lost worker. The old pipe
   // endpoint must not start a competing or post-pause monitor on EOF.
@@ -203,4 +223,4 @@ function main() {
   groupId(signal);startGuard(signal);
 }
 if (require.main === module) main();
-module.exports={coordinator,updateRecovery,recoveryScript};
+module.exports={coordinator,coldOpening,updateRecovery,recoveryScript};

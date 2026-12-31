@@ -478,11 +478,14 @@ function startDaemon(options = {}) {
     // SQLite or compressed thread read. No shadow UI on unsupported pages.
     if (!healthy && assets.astra && options.resident) {
       if (!entry.breaker.mount(assets.hash)) { await suspend(entry,view.owned); return true; }
-      const first=buildFullMountExpression(assets,lastConfig,{threadId:id},true);
+      // The Windows launcher owns the one cold prologue. Reconnecting, opening
+      // a second window or skipping the native animation must not replay it.
+      const first=buildFullMountExpression(assets,lastConfig,{threadId:id},true,true);
       const initial=await session.evaluate(checked(guardThread(id,first,true),true));
       if(initial==null)return false;
       if(!initial.mounted||!initial.styleMounted)throw Error('Initial mount not confirmed');
       if(!running||session.closed||entry.changed||assets!==lastAssets)return false;
+      options.onInitialMount?.();
       entry.boardHash=entry.telHash=entry.projectHash=entry.configHash='';
       healthy=true;
     }

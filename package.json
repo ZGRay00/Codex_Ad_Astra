@@ -1,7 +1,7 @@
 {
   "name": "codex-prism-astra",
-  "version": "1.0.5",
-  "description": "Unofficial Windows UI for Codex Desktop. Modified 2026-12-30 from WSdzy/codex-prism and RMvdesi/obsidian-prism, with visuals adapted from Apollyonin/Ad Astra.",
+  "version": "1.0.6",
+  "description": "Unofficial Windows UI for Codex Desktop. Modified 2026-12-31 from WSdzy/codex-prism and RMvdesi/obsidian-prism, with visuals adapted from Apollyonin/Ad Astra.",
   "license": "GPL-3.0-only",
   "private": true,
   "engines": {

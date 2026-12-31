@@ -27,7 +27,8 @@ test('resident: hot configuration reaches both windows, including after target r
   try {await wait('light');ids[1]='A3';save('dark');h.bridgeAppeared();await wait('dark');assert.deepEqual(sessions,['A1','A2','A3']);assert.equal(states.get('A2'),'light');}
   finally {h.stop();assert.equal(path.dirname(tmp),path.resolve(os.tmpdir()));assert(path.basename(tmp).startsWith('prism-config-'));fs.rmSync(tmp,{recursive:true,force:true});}
 });
-import {coordinator,updateRecovery,recoveryScript} from '../bin/resident.cjs';
+import {coordinator,coldOpening,updateRecovery,recoveryScript} from '../bin/resident.cjs';
+import {getDefaultConfig} from '../src/config/schema.cjs';
 
 test('Update: same-port new browser and new port after backoff replace sessions without a click', async t=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'prism-update-'));
@@ -86,6 +87,33 @@ test('on-demand: no launch for login, recovery, polling, exit, legacy warm or in
 test('on-demand: only explicit clicks start, coalesced, no relaunch on disappearance',async()=>{
   const f=fixture();assert.deepEqual(await Promise.all([f.gate.request('open'),f.gate.request('open')]),[true,false]);assert.deepEqual(f.messages,['STARTING','BRIDGE']);
   await f.gate.request('exit');assert.equal(f.count(),1);assert(await f.gate.request('open'));f.gate.stop();assert.equal(await f.gate.request('open'),false);assert.equal(f.count(),2);
+});
+test('native opening: one per actual spawn, never on login, reuse or a duplicate click',async()=>{
+  const messages=[],signal=s=>messages.push(s);
+  let reuse=true;
+  const cfg={...getDefaultConfig(),workspaceSkin:'astra',astraIntro:'on',astraPhase:'stasis',language:'zh-CN',astraFps:'15'};
+  const opening=coldOpening(signal,()=>cfg);
+  const gate=coordinator({opening,signal,allowed:()=>true,launch:async o=>{if(!reuse)o.onSpawn(123);return {ok:true};}});
+  await gate.request('login');await gate.request('open');assert.deepEqual(messages,['BRIDGE']);
+  reuse=false;messages.length=0;
+  assert.deepEqual(await Promise.all([gate.request('open'),gate.request('open')]),[true,false]);
+  assert.deepEqual(messages.map(x=>x.split(' ')[0]),['STARTING','INTRO','BRIDGE']);
+  let last;
+  for(let i=0;i<12;i++) {
+    const line=messages.at(-2);assert.match(line,/^INTRO D zh 15 [A-Za-z0-9+/]+=*$/);
+    const quote=Buffer.from(line.split(' ')[4],'base64').toString('utf8');
+    assert.match(quote,/。$/);assert.notEqual(quote,last);last=quote;await gate.request('open');
+  }
+  Object.assign(cfg,{language:'en',astraPhase:'auto',themeOverride:'light',astraFps:'60'});
+  opening();assert.match(messages.at(-1),/^INTRO L en 60 /);
+  assert.match(Buffer.from(messages.at(-1).split(' ')[4],'base64').toString('utf8'),/^[A-Za-z ,]+\.$/);
+});
+test('native opening: respects opt-out, quiet motion and performance settings',()=>{
+  const messages=[],signal=s=>messages.push(s),cfg={...getDefaultConfig(),workspaceSkin:'astra',astraIntro:'on'};
+  for(const patch of [{workspaceSkin:'classic'},{astraIntro:'off'},{motionLevel:'off'},{motionLevel:'subtle'},{performanceMode:'performance'}]) {
+    coldOpening(signal,()=>({...cfg,...patch}))();
+  }
+  coldOpening(signal,()=>{throw Error('invalid config')})();assert.deepEqual(messages,[]);
 });
 test('on-demand: busy host or maintenance veto a manual launch',async()=>{
   const f=fixture({allowed:()=>false});assert.equal(await f.gate.request('open'),false);assert.equal(f.count(),0);assert.deepEqual(f.messages,['BUSY']);

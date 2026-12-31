@@ -45,6 +45,54 @@ const report=[];
  append(ack,{method:'thread/goal/updated',params:{threadId,turnId:'turn-1',goal:{threadId,...mission.goal}}});
  const parsed=await read(threadId);assert.deepEqual(parsed.mission,mission);await delta({...tel,mission:parsed.mission});assert(await expr(`document.querySelector('.ax-objective').innerText.includes('UTC')`));
  assert(await expr(`!window.__cxDualMascotRig&&!window.__cxRippleHost&&!window.__cxRippleCore&&!!window.__cxSmoothCaret&&!!window.__cxVialCore&&!window.__CODEX_PRISM_INIT_TELEMETRY__`));
+ // The monitor gains a text label at 710px. Measure real hit targets, not just
+ // the capsule's scrollWidth (the vial can overlap a sibling without changing it).
+ const railCheck=async (data,lang)=>{
+   await config({language:lang});await delta(data);
+   const rows=await expr(`(()=>{
+     const host=document.getElementById('codex-prism-host'),old=host.style.width;
+     const vial=sh('.ax-vial'),deck=sh('.deck-trigger'),cap=sh('.ax-cap-trigger'),meter=sh('.vial-box');
+     deck.setAttribute('data-unread','');cap.setAttribute('data-alert','');
+     const rect=n=>n.getBoundingClientRect(),hit=n=>{const r=rect(n);return n.contains(host.shadowRoot.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+     const rows=[];
+     for(const width of [180,221,280,390,430,431,540,575,576,615,650,651,680,681,702,709,710,711,720,728,736,748,760,800,880,736]){
+       host.style.width=width+'px';
+       const bottle=rect(vial),button=rect(meter),gap=rect(deck).left-bottle.right;
+       rows.push({width,gap,inside:bottle.right<=button.right&&bottle.left>=button.left&&bottle.width>=14,
+         separate:rect(sh('.ax-context b')).right<=bottle.left,hit:hit(vial)&&hit(deck),
+         label:meter.title,visible:rect(sh('.ax-total')).top>=button.top&&rect(sh('.ax-total')).bottom<=button.bottom&&sh('.ax-total').offsetWidth>0});
+     }
+     host.style.width=old;deck.removeAttribute('data-unread');cap.removeAttribute('data-alert');return rows;
+   })()`);
+   const bad=rows.filter(r=>r.gap<7||!r.inside||!r.separate||!r.hit);
+   assert.deepEqual(bad,[],JSON.stringify(bad.slice(0,2)));
+   assert(rows.every(r=>r.label.includes('tok'))&&rows.at(-2).visible);
+   return Math.min(...rows.map(r=>r.gap));
+ };
+ // Synthetic native return states: do not change an active or absent launcher.
+ assert(await expr(`(()=>{
+   const btn=document.createElement('button');btn.dataset.skydiveLauncher='';btn.setAttribute('aria-expanded','false');
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.dataset.returning='true';
+   const [logo,arrow,stop]=['g','path','path'].map(name=>{const el=document.createElementNS(svg.namespaceURI,name);el.setAttribute('opacity','0');svg.append(el);return el});
+   btn.append(svg);document.body.append(btn);
+   try {
+     const opacity=()=>getComputedStyle(logo).opacity;
+     if(opacity()!=='0')throw Error('too early '+opacity());
+     const a=logo.getAnimations().find(x=>x.animationName==='ax-skydive-restore');
+     if(!a||a.effect.getTiming().delay!==3000)throw Error('not scheduled '+getComputedStyle(logo).animation+' '+btn.outerHTML);
+     a.currentTime=3500;if(opacity()!=='1')throw Error('not restored '+JSON.stringify([opacity(),a.effect.getComputedTiming(),getComputedStyle(logo).animation,a.effect.getKeyframes()]));
+     stop.setAttribute('opacity','1');if(opacity()!=='0')throw Error('covered stop');
+     stop.setAttribute('opacity','0');arrow.setAttribute('opacity','1');if(opacity()!=='0')throw Error('covered arrow');
+     arrow.setAttribute('opacity','0');svg.dataset.returning='false';return !logo.getAnimations().length&&opacity()==='0';
+   } finally {btn.remove()}
+ })()`),'Skydive return animation fallback must be delayed and reversible');
+ const example={...tel,contextTokens:162000,cachedTokens:162000,sessionTotalTokens:517250000,primaryUsedPct:null,secondaryUsedPct:77};
+ const heavy={...example,primaryUsedPct:0,secondaryUsedPct:0,quotaStale:true,sessionTotalTokens:123456789123};
+ console.log('minimum vial clearance:',await railCheck(example,'zh-CN'),await railCheck(heavy,'zh-CN'),await railCheck(heavy,'en'));
+ await config({language:'zh-CN'});await delta({...example,quotaStale:false});
+ await expr(`sh('.deck-trigger').setAttribute('data-unread','');sh('.ax-cap-trigger').setAttribute('data-alert','');true`);
+ await shot('hud-517M');await delta({...tel,quotaStale:false});
+ await expr(`sh('.deck-trigger').removeAttribute('data-unread');sh('.ax-cap-trigger').removeAttribute('data-alert');true`);
  // Exercise graph changes via the full mount used by the daemon. Sky and deck
   // also test local pre-broadcast deltas, separately from the graph tests.
   const switchConfig=async patch=>{
@@ -247,7 +295,13 @@ const report=[];
    const tokens=(i*79%113)**2*740;
    if(tokens)days[date.toLocaleDateString('sv-SE')]={sessions:1,messages:42,tokens,input:tokens,cached:tokens*.92,models:{'gpt-6.3-astra':tokens}};
  }
- await mount({...cfg,astraIntro:'on'},{threadId:null,projects:[{id:'demo',label:'orbit-lab',days}],secondaryUsedPct:79,quotaStale:true});
+ const introConfig={...cfg,astraIntro:'on'};
+ // A launcher-owned startup and subsequent focus must not play a second intro.
+ assert((await expr(b.buildFullMountExpression(b.loadRuntimeAssets(introConfig),introConfig,{threadId:null},true,true))).mounted);
+ await frames();await expr(`window.dispatchEvent(new Event('focus'));true`);await frames();
+ assert(await expr(`!sh('.ax-intro') && !!sh('.vial-box')`));
+ assert(await expr(b.buildTeardownExpression()));
+ await mount(introConfig,{threadId:null,projects:[{id:'demo',label:'orbit-lab',days}],secondaryUsedPct:79,quotaStale:true});
  await frames();assert(await expr(`!!sh('.ax-intro')?.open`));
  await expr(`sh('.ax-intro').getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=1150});true`);
  await shot('rhine-intro');await expr(`sh('.ax-intro button').click();true`);await frames();

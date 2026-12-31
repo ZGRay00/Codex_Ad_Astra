@@ -71,3 +71,11 @@ html[data-cx-prism-astra]:is([data-cx-prism-astra-phase="rhine"], [data-cx-prism
   }
 }
 html[data-cx-prism-astra]:is([data-cx-prism-astra-path="wave"],[data-cx-prism-astra-path="drift"]) .cx-prism-astra-plate > svg > .ax-track-guide { display:none; }
+
+/* Native return can blank all three glyphs. Restore only that stalled state,
+   as a delayed step, not a motion effect. Never create a button or hide an action. */
+html[data-cx-prism-astra] button[data-skydive-launcher][aria-expanded="false"] svg[data-returning="true"]
+  > g:first-child[opacity="0"]:has(+ path[opacity="0"] + path:last-child[opacity="0"]) {
+  animation: ax-skydive-restore 1ms step-end 3s forwards;
+}
+@keyframes ax-skydive-restore { to { opacity:1; } }

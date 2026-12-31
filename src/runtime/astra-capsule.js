@@ -28,10 +28,6 @@
     .ax-cap [data-warn] {color:var(--ax-accentStrong)}
     .ax-cap [role=status] {color:var(--ax-positive);font-weight:650}
     .ax-cap small {display:block;border-top:1px solid var(--ax-line);padding-top:8px;color:var(--ax-ink2);font-size:12px}
-    @container ax-hud (max-width:650px) {.capsule:has(.ax-cap-trigger) .vial-box .ax-total {display:none}}
-    @container ax-hud (max-width:575px) {.capsule:has(.ax-cap-trigger) .vial-box .ax-cache {display:none}}
-    @container ax-hud (max-width:425px) {.capsule:has(.ax-cap-trigger) .vial-box :is(.ax-five,.ax-week) {display:none}}
-    @container ax-hud (max-width:218px) {.capsule:has(.ax-cap-trigger) .vial-box .ax-context :is(span,svg) {display:none}}
   `;
   const languages = {
     zh: {

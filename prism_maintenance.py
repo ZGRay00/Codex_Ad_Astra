@@ -1,4 +1,4 @@
-"""Offline maintenance for Codex Prism Astra R9 / public R13 / v1.0.0 / v1.0.1 / v1.0.2 / v1.0.3 / v1.0.4 -> v1.0.5. Python >= 3.10."""
+"""Offline maintenance for Codex Prism Astra R9 / public R13 / v1.0.0 / v1.0.1 / v1.0.2 / v1.0.3 / v1.0.4 / v1.0.5 -> v1.0.6. Python >= 3.10."""
 import argparse
 from contextlib import contextmanager
 from hashlib import sha256
@@ -358,6 +358,31 @@ V104 = V103 | {
     "test/stats-v2.test.mjs": "3fdc744f5dae007396898e361519e36875af93771a9e1b23c6d9e96722713805"
 }
 
+# Public v1.0.5: full update and four deltas share a target.
+V105_ZIP = "da01948dd9974bce7761cb7b9f1fec712dd355ad68d5ad3a34bda279e4858a7b"
+V105_UPDATE = "af3b5bb26d67d89137068ec34fbbf724886df2a4f982e9143d29bb9996b113e2"
+V105_DELTAS = {
+    "v1.0.1": "42ed33bcbea154a1e3d573d460d48c2b92a180ba57dea6a74f689da8ccf49f80",
+    "v1.0.2": "aa09acd51f73d8cd54008c501fb817bfc81845bd35dad209d142a992776299f1",
+    "v1.0.3": "c7213c6413f434219771fa8e3b5f339d9b2078d3d75bfbbb0defabd5e6ebaf85",
+    "v1.0.4": "491a8219bd43e1b4f999d60cf7554087cdd8604bb463d7cc08819a229531a6b2",
+}
+V105 = V104 | {
+    "MAINTENANCE.md": "bcf4fe47670cb5ccc2572a1dae755e43a0e34352581e191d686278cabc4b7d7d",
+    "Prism-Manager.cmd": "d798354c22a10033445596e351b636aa1a307eb048aa4677c5d839b1fe0f0f5e",
+    "README.md": "ae5e18539fbdbfe2dd320dae1c18de9ea00a7371bc57e4c6473c73a8339efc9a",
+    "RELEASE_NOTES.md": "fb4a12a1d2c72b04904e2a605e3886f57d3d1293fcfa6f55dae46e7da031a837",
+    "package.json": "c9f1d7bec38371c86d88cb5040ed5b0ff1869c5ffd5d5aec11913000591dc269",
+    "prism_maintenance.py": "2bb650bc72050170ea248837542c5549f9cf05a964ee69ec34149f7b2fa2a172",
+    "src/runtime/astra-skin.css": "4288ccb19a404a5c2d6f30f3d1a338a85a28e76577465cee149113044b8144f2",
+    "src/runtime/astra-skin.js": "dfe116210e30984ad1675c5801047e07347993ada138318eb50cb7cc656dae1a",
+    "src/runtime/astra-studio.js": "26301428e4d029a09c3a1c12265fd2640768862d27773211160dcad5e6229a54",
+    "src/runtime/codex-prism-client.js": "2614401e0584cb0e072d509f4bf272cf8c5a09d39f3ddbfceecf0e869aaf4ecd",
+    "test/astra-browser.cjs": "b43a4fb3e0e231f9dd86c3ddcb3659b3acdcd4b9d7d60c33a548aef3539cdada",
+    "test/astra-r14.test.mjs": "3b4d22e8e764f7898d23d93f0b7198df0206f79945b3e159f20686eecb46b75d",
+    "test/maintenance_test.py": "b5daed83972d253386e5f4176f67e377cd7fcfed5a230b08112e4a5a282eb3ef",
+}
+
 REQUIRED = {
     "CREDITS.md", "RELEASE_NOTES.md", "MEDIA.md", "preview.png", "lunar.png", "starfield.png", "usage.png",
     "prism_maintenance.py", "Maintain-Prism.cmd", "MAINTENANCE.md", "test/maintenance_test.py",
@@ -383,9 +408,9 @@ LOCK, PID = ".prism-maint.lock", ".daemon.pid"
 AUTO_MARKERS = (".prism-auto.enabled", ".prism-auto.lock")
 PENDING, INSTALLED = ".prism-maint.pending", ".prism-maint.installed"
 MAX_FILE, MAX_ARCHIVE, MAX_ENTRIES = 4 << 20, 24 << 20, 144
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 RELEASE = "v" + VERSION
-FORMAT = f"codex-prism/astra-{RELEASE}/7"
+FORMAT = f"codex-prism/astra-{RELEASE}/8"
 
 
 class Refused(Exception):
@@ -539,8 +564,10 @@ def remove_exact(path, expected, root):
 # interpreted as instructions. Regenerate the exact expected container, including
 # manifest, instead of trusting an arbitrary JSON decoder or ZIP implementation.
 def archive(files, kind="update"):
-    bases = {"R9": BASE, "R13": R13, "v1.0.0": V100, "v1.0.1": V101, "v1.0.2": V102, "v1.0.3": V103, "v1.0.4": V104}
-    delta_versions = {"delta": "v1.0.1", "delta102": "v1.0.2", "delta103": "v1.0.3", "delta104": "v1.0.4"}
+    bases = {"R9": BASE, "R13": R13, "v1.0.0": V100, "v1.0.1": V101, "v1.0.2": V102,
+             "v1.0.3": V103, "v1.0.4": V104, "v1.0.5": V105}
+    delta_versions = {"delta": "v1.0.1", "delta102": "v1.0.2", "delta103": "v1.0.3",
+                      "delta104": "v1.0.4", "delta105": "v1.0.5"}
     if kind in delta_versions:
         version = delta_versions[kind]
         bases = {version: bases[version]}
@@ -594,7 +621,8 @@ def read_archive(raw, kind="update", expected=None):
             return files, False
         require("package.json" in files, "升级包缺少必需文件")
         for version, baseline, mode in (("v1.0.1", V101, "delta"), ("v1.0.2", V102, "delta102"),
-                                        ("v1.0.3", V103, "delta103"), ("v1.0.4", V104, "delta104")):
+                                        ("v1.0.3", V103, "delta103"), ("v1.0.4", V104, "delta104"),
+                                        ("v1.0.5", V105, "delta105")):
             if baseline.keys() | files.keys() == allowed and archive(files, mode) == raw:
                 require(all(baseline.get(k) != digest(v) for k, v in files.items()), "增量包包含未变化文件")
                 return files, version
@@ -612,7 +640,7 @@ def unpack(raw, kind="update", expected=None):
 def expand_delta(base, payload, version="v1.0.1"):
     # Only reuse bytes matching the pinned baseline, even on no-op or rollback.
     target = base | payload
-    baseline = {"v1.0.1": V101, "v1.0.2": V102, "v1.0.3": V103, "v1.0.4": V104}[version]
+    baseline = {"v1.0.1": V101, "v1.0.2": V102, "v1.0.3": V103, "v1.0.4": V104, "v1.0.5": V105}[version]
     require(hashes(target) == baseline | hashes(payload), f"增量包需要精确 {version}，未变化文件缺失或漂移")
     require(sum(map(len, target.values())) <= MAX_ARCHIVE, "增量还原后总量超限")
     archive(target, "backup-" + RELEASE)  # A small delta must still allow a full rollback backup.
@@ -718,12 +746,13 @@ def pack(source, baseline, output, delta=False):
     require(root not in out.parents and out.suffix.lower() == ".zip", "请输出到源码目录外的新 ZIP 文件")
     pin = digest(read_file(local(baseline), MAX_ARCHIVE))
     if delta:
-        sources = {V101_ZIP: (V101, "delta"), V102_ZIP: (V102, "delta102"), V103_ZIP: (V103, "delta103"), V104_ZIP: (V104, "delta104")}
-        require(pin in sources, "增量打包需要公开 v1.0.1、v1.0.2、v1.0.3 或 v1.0.4 源码 ZIP")
+        sources = {V101_ZIP: (V101, "delta"), V102_ZIP: (V102, "delta102"), V103_ZIP: (V103, "delta103"),
+                   V104_ZIP: (V104, "delta104"), V105_ZIP: (V105, "delta105")}
+        require(pin in sources, "增量打包需要公开 v1.0.1、v1.0.2、v1.0.3、v1.0.4 或 v1.0.5 源码 ZIP")
         baseline, mode = sources[pin]
     else:
-        require(pin in (R9_ZIP, R13_ZIP, V100_ZIP, V101_ZIP, V102_ZIP, V103_ZIP, V104_ZIP),
-                "不是指定的 R9、公开 R13、v1.0.0、v1.0.1、v1.0.2、v1.0.3 或 v1.0.4 基线 ZIP")
+        require(pin in (R9_ZIP, R13_ZIP, V100_ZIP, V101_ZIP, V102_ZIP, V103_ZIP, V104_ZIP, V105_ZIP),
+                "不是指定的 R9、公开 R13、v1.0.0、v1.0.1、v1.0.2、v1.0.3、v1.0.4 或 v1.0.5 基线 ZIP")
     with exclusive(root):
         require(inspect(root / PENDING, missing=True) is None, "存在未完成事务")
         names = BASE.keys() | REQUIRED
@@ -765,8 +794,8 @@ def snapshot(root, names):
 
 
 def backup_path(root, version, expected):
-    # Same file-table digest, different manifest: preserve older v2/v3/v4/v5/v6 backups.
-    return root / f"Prism-backup-{version}-v7-{digest(canonical(expected))}.zip"
+    # Same file-table digest, different manifest: preserve older v2/v3/v4/v5/v6/v7 backups.
+    return root / f"Prism-backup-{version}-v8-{digest(canonical(expected))}.zip"
 
 
 def backup(root, version, expected, files=None):
@@ -846,6 +875,14 @@ def origins():
             prior = f"v1.0.4:{source}:{V104_DELTAS[version]}".encode("ascii")
             result["4d-" + source] = ("v1.0.4", V104, prior)
     result["v1.0.4"] = ("v1.0.4", V104, None)
+    # No separator after 5f/5d: the longest rollback journal is exactly 128 bytes.
+    for source, (version, _, _) in tuple(result.items()):
+        prior = f"v1.0.5:{source}:{V105_UPDATE}".encode("ascii")
+        result["5f" + source] = ("v1.0.5", V105, prior)
+        if version in V105_DELTAS:
+            prior = f"v1.0.5:{source}:{V105_DELTAS[version]}".encode("ascii")
+            result["5d" + source] = ("v1.0.5", V105, prior)
+    result["v1.0.5"] = ("v1.0.5", V105, None)
     return result
 
 
@@ -859,10 +896,10 @@ def identify(current, receipt):
         if actual == expected and receipt == old_tag:
             return origin
     diffs = [sorted(k for k in actual.keys() | expected.keys() if actual.get(k) != expected.get(k))
-             for expected in (BASE, R13, V100, V101, V102, V103, V104)]
+             for expected in (BASE, R13, V100, V101, V102, V103, V104, V105)]
     closest = min(diffs, key=len)
     require(closest, "受管文件符合基线，但安装凭据与该版本不匹配")
-    raise Refused("非精确 R9/公开 R13/v1.0.0/v1.0.1/v1.0.2/v1.0.3/v1.0.4：受管文件漂移或同名冲突；最近基线差异："
+    raise Refused("非精确 R9/公开 R13/v1.0.0/v1.0.1/v1.0.2/v1.0.3/v1.0.4/v1.0.5：受管文件漂移或同名冲突；最近基线差异："
                   + ", ".join(closest[:5]))
 
 
@@ -990,7 +1027,7 @@ def prompt_path(label):
 
 
 def menu():
-    print(f"孤星 R9 / 公开 R13 / v1.0.0 / v1.0.1 / v1.0.2 / v1.0.3 / v1.0.4 → {RELEASE} 本地维护（增量按来源版本选择）\n请先卸载登录集成，正常退出 Prism 和 Codex。请从外部可信目录操作。")
+    print(f"孤星 R9 / 公开 R13 / v1.0.0 / v1.0.1 / v1.0.2 / v1.0.3 / v1.0.4 / v1.0.5 → {RELEASE} 本地维护（增量按来源版本选择）\n请先卸载登录集成，正常退出 Prism 和 Codex。请从外部可信目录操作。")
     print(f"1 备份旧版    2 一键更新到 {RELEASE}    3 回滚至原版    4 恢复中断事务    5 备份 {RELEASE}    6 仅预检    0 退出")
     choice = input("请选择：").strip()
     if choice == "0":

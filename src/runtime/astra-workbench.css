@@ -44,11 +44,6 @@
 .ax-deck .deck-link:hover{background:var(--ax-side)}
 .deck-link small{display:block;font-size:12px;color:var(--ax-ink2);margin-top:3px}
 @media(max-width:540px){.ax-deck nav{grid-template-columns:repeat(4,minmax(0,1fr))}.ax-deck header,.ax-deck nav,.deck-body,.deck-note{padding-inline:10px}.deck-card input{flex-basis:100%}.deck-row strong{min-width:72px}.ax-deck button{padding-inline:7px}}
-@container ax-hud (max-width:710px){.vial-box :is(.ax-week,.ax-cache,.ax-total)::before{display:none}.vial-box{gap:7px}}
-@container ax-hud (max-width:650px){.vial-box .ax-total{display:none}}
-@container ax-hud (max-width:575px){.vial-box .ax-cache{display:none}}
-@container ax-hud (max-width:430px){.vial-box :is(.ax-five,.ax-week){display:none}}
-@container ax-hud (max-width:220px){.vial-box .ax-context :is(span,svg){display:none}}
 .org-project strong{cursor:grab;flex:1 1 140px}.org-project small{font-size:11px;color:var(--ax-ink2)}
 .ax-deck .org-project button:disabled{opacity:.45;cursor:default}.org-list .deck-link{display:block}
 .ax-deck .deck-body>input{width:100%}.ax-deck .org-project input{flex:1 1 122px}
