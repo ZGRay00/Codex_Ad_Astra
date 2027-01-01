@@ -105,6 +105,7 @@ const report=[];
  console.log('studio:',await require('./astra-studio.cjs')(helpers));
  await require('./astra-modules.cjs')(helpers).then(r=>console.log('modules:',r));
  console.log('flow:',await require('./astra-flow.cjs')(helpers));await delta({...tel,turnState:null,capsule:null});
+ console.log('reading:',await require('./astra-ux.cjs')(helpers));
  console.log('capsule:',await require('./astra-capsule.cjs')(helpers));await delta({...tel,turnState:null,capsule:null});
  await require('./astra-sky.cjs')({expr,call,config,frames,shot,folder});
  await require('./astra-deck.cjs')({expr,call,config,frames,shot,folder,resize,delta,threadId,mission});

@@ -22,7 +22,11 @@
           if (offset < 0) area.scrollTop += offset;
           queuePosition();
         }));
-        labelCode(n,b); slot.append(b); n.before(slot); tools.set(n,{code,node:slot,b,area});
+        labelCode(n,b); slot.append(b);
+        const wrap = button('wrap',tr('换行','Wrap'),()=>toggleWrap(n));
+        wrap.setAttribute('aria-pressed',String(n.hasAttribute('data-ax-wrap')));
+        slot.append(wrap,button('download',tr('另存','Save'),()=>saveCode(n)));
+        n.before(slot); tools.set(n,{code,node:slot,b,area});
     }
     function queuePosition() {
       if (!state.reading || !tools.size || frame || destroyed || document.hidden) return;
@@ -33,7 +37,7 @@
           const t = tools.get(n); if (!t?.code || !t.node.isConnected) continue;
           const a = t.node.getBoundingClientRect(), top = Math.max(0,t.area.getBoundingClientRect().top);
           const y = Math.max(0, Math.min(top - a.top, n.getBoundingClientRect().bottom - a.bottom));
-          places.push([t.b,Math.round(y)]);
+          for (const child of t.node.children) places.push([child,Math.round(y)]);
         }
         for (const [b,y] of places) {
           const move = y ? 'translateY('+y+'px)' : '';

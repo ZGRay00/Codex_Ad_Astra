@@ -1,0 +1,41 @@
+/* Local reading controls, distinct from native editors and system menus. */
+html[data-cx-prism-astra][data-cx-prism-flow-reading] {
+  & [data-cx-prism-flow-ui]:is(.ax-flow-strip,.ax-flow-menu,.ax-flow-notice,.ax-flow-resume) {
+    position:fixed; z-index:2147483644; margin:0; padding:5px; max-width:calc(100vw - 12px); max-height:calc(100vh - 12px);
+    overflow:auto; overscroll-behavior:contain; user-select:none; border-radius:13px; border:1px solid var(--ax-sideBorder);
+    background:var(--ax-pop,var(--ax-bg)); color:var(--ax-ink); box-shadow:0 12px 40px #10132424,0 2px 6px #10132410;
+    font:500 13px/1.35 var(--ax-label); text-align:start;
+    & button.ax-flow-item { display:flex; width:100%; text-align:start; background:transparent; color:inherit; align-items:center;
+      border:none; border-radius:8px; padding:7px 10px; gap:9px; min-height:33px; white-space:normal;
+      & >span { flex:none; width:17px; text-align:center; color:var(--ax-accentStrong); font:500 16px/1 system-ui; }
+      &:hover, &:focus-visible { color:var(--ax-accentStrong); background:color-mix(in srgb,var(--ax-accentStrong) 10%,transparent); outline-offset:-2px; }
+    }
+  }
+  & .ax-flow-menu[data-cx-prism-flow-ui] { width:230px;
+    & button[data-action=copy], & button[data-action=read] { font-weight:650; }
+    & button[data-action=read], & button[data-action=quiet] { margin-block-start:5px; position:relative;
+      &::after {content:''; position:absolute; inset:-3px 7px auto; height:1px; background:var(--ax-sideBorder);}
+    }
+  }
+  & .ax-flow-strip[data-cx-prism-flow-ui] { display:flex; width:max-content; & button.ax-flow-item {width:auto;white-space:nowrap;} }
+  & .ax-flow-notice[data-cx-prism-flow-ui] { left:50%; top:14px; transform:translateX(-50%); padding:8px 14px; pointer-events:none; }
+  & .ax-flow-resume[data-cx-prism-flow-ui] { inset:auto 20px 18px auto; padding:6px 12px; }
+  &[data-ax-quiet] .cx-prism-astra-plate { display:none!important; }
+  & [data-selection-popup] [data-selection-popup-surface] { background:var(--ax-pop,var(--ax-bg))!important; border:1px solid var(--ax-sideBorder); }
+  & [data-selection-popup] button:not(:disabled) {color:var(--ax-ink); &:hover {color:var(--ax-accentStrong);} }
+  & [data-app-action-sidebar-thread-id] > .ax-flow-rail[data-cx-prism-flow-ui] {
+    display:inline-grid; place-items:center; line-height:1; min-width:16px; height:16px; flex:none; user-select:none;
+    color:var(--ax-ink2); font:700 10px/1 var(--ax-label); border-radius:5px; background:color-mix(in srgb,currentColor 10%,transparent);
+    &[data-state=waiting] {color:var(--ax-accentStrong);outline:1px solid currentColor;}
+    &[data-state=unread] {color:var(--ax-accentStrong);}
+    &[data-state=done] {color:var(--ax-positive);}
+  }
+  & [data-app-action-sidebar-thread-id]:is([data-app-action-sidebar-thread-active=true],[data-app-action-sidebar-thread-selected=true],[aria-current=page]) > .ax-flow-rail[data-cx-prism-flow-ui] {color:inherit;}
+  & .ax-flow-slot[data-cx-prism-flow-ui] { display:flex; gap:3px; align-items:stretch;
+    & > button { background:var(--ax-bg2); flex:none; min-height:28px; transition:none!important; }
+    & > .ax-flow-fold { flex:1 1 auto; min-width:0; width:auto; }
+    & > .ax-flow-wrap[aria-pressed=true] {color:var(--ax-accentStrong);border-color:currentColor;}
+  }
+  & pre[data-ax-wrap], & pre[data-ax-wrap] > code, & pre[data-ax-wrap] > code span {white-space:pre-wrap!important; overflow-wrap:anywhere!important; min-width:0!important;}
+  & pre[data-ax-wrap] > code {width:auto!important;}
+}

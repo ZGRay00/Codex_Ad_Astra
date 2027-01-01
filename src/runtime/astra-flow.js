@@ -11,7 +11,11 @@
   const route = ['active','selected','kind','host-id','id'].map(x=>'data-app-action-sidebar-thread-'+x).concat('aria-current','data-sidebar-archive-thread-id');
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   const ui = 'data-cx-prism-flow-ui', folded = 'data-cx-prism-flow-folded';
-  const visible = el => !!(el?.isConnected && !el.closest(excluded) && el.getClientRects().length &&
+  // Only reading surfaces may cross the host's own main scroll boundary.
+  const embedded = '[data-mcp-app-scroll-host]';
+  const mainHost = embedded+'[data-pip-anchor-host="codex-main-thread"][data-app-action-timeline-scroll]';
+  const readUnsafe = unsafe.replace(','+embedded,'')+', [data-mcp-app-frame], [data-floating-chat-surface], [data-work-side-chat="true"] [data-side-chat-surface]';
+  const visible = (el,reading=false) => !!(el?.isConnected && (reading || !el.closest(excluded)) && el.getClientRects().length &&
     el.checkVisibility({opacityProperty:true, visibilityProperty:true, contentVisibilityAuto:true}));
   function element(tag, cls, text) {
     const n = document.createElement(tag);
@@ -57,9 +61,12 @@
       const hint = editor?.();
       return hint?.isConnected && !hint.contains(list[0]) ? null : list[0];
     }
-    function covered() {
+    function covered(allowSelection=false) {
       for (const scope of [document,document.getElementById('codex-prism-host')?.shadowRoot]) {
-        if (scope) for (const n of scope.querySelectorAll(popup)) if (n.getClientRects().length) return true;
+        if (scope) for (const n of scope.querySelectorAll(popup)) {
+          if (allowSelection && n.matches(':popover-open:not([role=dialog],[aria-modal=true])') && n.querySelector('[data-selection-popup="actions"]')) continue;
+          if (n.getClientRects().length) return true;
+        }
       }
       return false;
     }
@@ -89,13 +96,15 @@
     const candidates = features.reading && features.images ? 'pre,img' : features.reading ? 'pre' : features.images ? 'img' : ':not(*)';
     function inTurn(n) {
       const msg = n.closest('[data-conversation-role]'), area = msg?.closest(timeline);
-      return msg?.matches(turn) && area?.closest('main') && !n.closest(unsafe) && visible(n) ? area : null;
+      const host = n.closest(embedded);
+      if (host && (!host.matches(mainHost) || host.parentElement?.closest(embedded) || !host.contains(msg))) return null;
+      return msg?.matches(turn) && area?.closest('main') && !n.closest(readUnsafe) && visible(n,true) ? area : null;
     }
     function removeTool(n) {
       const tool = tools.get(n);
       if (!tool) return;
       tool.node.remove(); tools.delete(n);
-      if (tool.code) n.removeAttribute(folded);
+      if (tool.code) { n.removeAttribute(folded); n.removeAttribute('data-ax-wrap'); }
     }
     function inspect(n) {
       const code = n.tagName === 'PRE', area = inTurn(n), existing = tools.get(n);
@@ -115,7 +124,7 @@
           view.delete(n); resize.unobserve(n);
           const t = tools.get(n);
           if (!t?.code) removeTool(n);
-          else t.b.style.transform = '';
+          else for(const b of t.node.children) b.style.transform = '';
         }
       }
       if (dirty.size) schedule();
@@ -160,6 +169,7 @@
       });
     }
     function changedRoute() {
+      if (features.reading) dismissReading();
       held = null; editing = null; if (features.images) closeImage();
       if (state.drafts) { if (features.drafts) flush(); bar?.root.remove(); bar = saved = null; draftDirty = true; }
       routeDirty = true; schedule();
@@ -167,7 +177,7 @@
     for (const type of ['popstate','hashchange']) listen(G,type,changedRoute);
     listen(document,'visibilitychange',() => {
       held = null;
-      if (document.hidden) { if (features.drafts) flush(); if (features.images) closeImage(); }
+      if (document.hidden) { if (features.reading) dismissReading(); if (features.drafts) flush(); if (features.images) closeImage(); }
       else { draftDirty = true; schedule(); }
     });
     const observer = new MutationObserver(records => {
@@ -211,6 +221,7 @@
           if (state.reading || state.images) scan(n);
         }
       }
+      if (features.reading && state.reading) checkReading(routed);
       if (routed) return changedRoute();
       if (state.focus && held && !held.ed.isConnected) repair();
       if (dirty.size || draftDirty || (removed && tools.size)) schedule();
@@ -236,11 +247,14 @@
         root.toggleAttribute('data-cx-prism-flow-reading',state.reading);
         clearTools(); redraw = true;
       }
+      if (features.reading && (!state.reading || prev.zh !== state.zh)) dismissReading(true);
       if (nextId !== id) { id = nextId; changedRoute(); }
+      if (features.reading && state.reading) updateRail(next.telemetry);
       if (redraw || draftDirty) schedule();
     }
     function destroy() {
       if (destroyed) return;
+      if (features.reading) dismissReading(true);
       destroyed = true; observer.disconnect(); ctl.abort(); held = composing = null;
       if (features.drafts) flush(); if (features.drafts) cancelEdit(); clearTimeout(expiry); cancelAnimationFrame(scanFrame);
       bar?.root.remove(); bar = saved = null; clearTools(); if (features.images) closeImage();

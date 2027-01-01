@@ -55,7 +55,7 @@
   const styles = `
   .ax-studio,.ax-intro{box-sizing:border-box;pointer-events:auto;position:fixed;inset:0;margin:auto;padding:0;overflow:hidden;max-width:none;max-height:none;border:1px solid var(--ax-sideBorder);border-radius:20px;color:var(--ax-ink);background:var(--ax-bg);box-shadow:0 25px 90px #06080d70;color-scheme:var(--ax-scheme);font:500 14px/1.45 var(--ax-label);-webkit-app-region:no-drag}
   :is(.ax-studio,.ax-intro)::backdrop{background:#070b147d;pointer-events:auto}
-  .ax-studio{width:min(1000px,100vw - 32px);height:min(676px,100dvh - 32px)}
+  .ax-studio{width:min(1000px,100vw - 32px);height:min(676px,100dvh - 32px);background:var(--ax-pop);box-shadow:var(--ax-press);border-radius:14px}
   .ax-studio[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
   .ax-studio :is(.as-head,.as-nav,.as-body,.as-foot),.ax-intro{--edge:var(--ax-sideBorder);--muted:var(--ax-ink2);--signal:var(--ax-accentStrong)}
   .ax-studio :where(.as-head,.as-nav,.as-body,.as-foot) *,.ax-intro *{box-sizing:border-box;min-width:0}
@@ -72,7 +72,7 @@
   :is(.ax-studio,.ax-intro) :where(button,select,input){font:inherit;color:inherit;accent-color:var(--ax-accentStrong)}
   :is(.ax-studio,.ax-intro) :where(button,select){cursor:pointer;padding:7px 13px;background:var(--ax-elev);border:1px solid var(--ax-sideBorder);border-radius:9px;min-height:36px}
   :is(.ax-studio,.ax-intro) :where(button,select):not(:disabled):hover{border-color:var(--ax-accentStrong)}
-  :is(.ax-studio,.ax-intro) :focus-visible{outline:2px solid var(--ax-accentStrong);outline-offset:2px}
+  :is(.ax-studio,.ax-intro) :focus-visible{outline:2px solid var(--ax-focusRing);outline-offset:2px}
   .ax-studio :disabled{opacity:.6;cursor:not-allowed}
   .as-head button{margin-left:auto;font:22px/1 system-ui;width:36px;padding:0;background:transparent}
   .as-nav{gap:5px;border-bottom:1px solid var(--edge)}
@@ -112,8 +112,17 @@
   @keyframes ax-survey{to{stroke-dashoffset:-100}}
   .as-sim h3{font:620 clamp(21px,3.2vw,35px)/1.12 var(--ax-display);margin:4px 0;color:var(--ax-ink)}
   .as-sim small{color:var(--ax-accentStrong)}
-  .as-copy{display:grid;gap:5px;border:1px solid #8886;border-left:4px solid var(--ax-accentStrong);border-radius:8px;padding:var(--pad);font-family:var(--read);font-size:var(--size);line-height:var(--lh);background:color-mix(in srgb,var(--ax-elev) var(--fill),transparent);overflow-wrap:anywhere}
-  .as-copy code{font:12px/1.4 var(--ax-mono)}
+  .as-info .as-expand{display:none}
+  .as-preview .as-sim{flex:1 0 auto}
+  .as-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:.65em;border:1px solid #8886;border-radius:8px;padding:1em;font:var(--weight) var(--size)/var(--lh) var(--read);font-feature-settings:'tnum' 1,'ss01' 1;background:color-mix(in srgb,var(--ax-elev) var(--fill),transparent);overflow-wrap:anywhere}
+  .as-copy h2{margin:0;font:650 1.25em/1.38 var(--ax-display);letter-spacing:.025em;padding:0 0 .32em .65em;border-bottom:1px solid #8886;background:linear-gradient(var(--ax-accentStrong),var(--ax-accentStrong)) left .18em/3px 1em no-repeat}
+  .as-copy ol{margin:0;padding-inline-start:2em}.as-copy li+li{margin-top:.35em}
+  .as-copy li::marker{color:var(--ax-accentStrong);font:650 1em var(--ax-label)}
+  .as-copy code{font:500 .9333em var(--ax-mono);line-height:inherit;padding:1px 5px;border:1px solid #8886;border-radius:5px;background:color-mix(in srgb,var(--ax-ink) 6%,var(--ax-bg));box-decoration-break:clone}
+  .as-copy a{color:var(--ax-accentStrong);text-decoration:underline;text-underline-offset:.2em;outline:2px solid currentColor;outline-offset:2px;border-radius:2px}
+  .as-copy table{width:100%;table-layout:fixed;text-align:left;border-collapse:collapse;font:inherit;font-variant-numeric:tabular-nums}
+  .as-copy :is(td,th){padding:.24em .6em;border-bottom:1px solid #8886}.as-copy th{font:650 .96em/1.5 var(--ax-label);background:color-mix(in srgb,var(--ax-ink) 6%,var(--ax-bg))}
+  .as-copy tr>:last-child{text-align:right}
   .as-preview p{margin:0}
   .as-foot{min-height:68px;background:var(--ax-elev);border-top:1px solid var(--edge);justify-content:flex-end}
   .as-foot small{margin-right:auto;letter-spacing:0;color:var(--muted)}
@@ -133,12 +142,18 @@
   @media (max-width:830px){.as-controls,.as-preview,.ax-modules{padding:15px}.as-cards button{padding:7px;column-gap:6px}.as-swatch{width:30px;height:34px}.as-head,.as-nav,.as-foot{padding-inline:15px}.as-cards b{font-size:13px}}
   @media (max-width:730px){
     .ax-studio{width:calc(100vw - 12px);height:calc(100dvh - 12px);border-radius:14px}
-    .as-head{height:53px;gap:9px}.as-head b{font-size:17px}.as-head small,.as-info,.as-preview p,.as-copy code{display:none}
+    .as-head{height:53px;gap:9px}.as-head b{font-size:17px}.as-head small,.as-preview p,.as-info>span{display:none}
     .as-nav{padding-inline:5px;gap:1px}.as-nav button{flex:1;font-size:12px;padding:6px 2px;overflow-wrap:anywhere}
-    .as-body{display:flex;flex-direction:column}.as-preview{order:-1;flex:none;border:0;padding:6px}
-    .as-sim{min-height:0;padding:9px 11px;display:grid;grid-template-columns:38% 1fr;align-items:center;gap:8px;border-radius:9px}
+    .as-body{display:flex;flex-direction:column}.as-preview{order:-1;flex:none;border:0;padding:6px;gap:5px}
+    .as-info .as-expand{display:block;margin-inline:auto;font:600 12px var(--ax-label);min-height:28px;padding:3px 12px}
+    .as-preview[data-expanded]{flex:1}.as-body:has(.as-preview[data-expanded]) .as-controls{display:none}
+    .as-preview[data-expanded] .as-info{position:sticky;top:0;z-index:1}
+    .as-sim{min-height:0;padding:9px 11px;gap:8px;border-radius:9px}
+    .as-preview:not([data-expanded]) .as-sim{display:grid;grid-template-columns:36% minmax(0,1fr);align-items:center}
     .as-sim h3{font-size:clamp(13px,3.7vw,19px);overflow-wrap:anywhere}.as-sim small{font-size:10px;letter-spacing:0}
-    .as-copy{padding:4px 7px;font-size:12px;max-height:5.9em;overflow:hidden}.as-controls{padding:12px}.as-controls h2{font-size:18px;margin-bottom:8px}
+    .as-preview:not([data-expanded]) .as-copy{padding:4px 7px;max-height:4em;overflow:hidden;gap:.2em}
+    .as-preview:not([data-expanded]) .as-copy :is(h2,table,li+li){display:none}
+    .as-controls{padding:12px}.as-controls h2{font-size:18px;margin-bottom:8px}
     .as-foot{min-height:55px;gap:6px;padding-inline:9px}.as-foot button{padding-inline:9px;flex:none}.as-foot .as-apply{padding-inline:12px}
   }
   @media (max-width:420px){.as-cards{gap:6px}.as-cards button{padding:5px}.as-cards b{font-size:12px}.as-swatch{width:22px}.as-cards small{font-size:10px}.as-head .as-seal{display:none}}
@@ -161,10 +176,27 @@
   }
   function preview(parent, t) {
     const info = el('div','as-info'), state = el('span');
-    info.append(el('span','',t('模拟预览','SIMULATION')), state);
+    const expandLabel=t('缩略预览 · 展开 1:1','Thumbnail · Expand 1:1');
+    const expand=button(expandLabel,()=>{
+      const full=parent.toggleAttribute('data-expanded');
+      expand.setAttribute('aria-expanded',String(full));
+      expand.textContent=full?t('收起预览','Collapse preview'):expandLabel;
+      parent.scrollTop=0;
+    },'as-expand');
+    expand.setAttribute('aria-expanded','false');
+    info.append(el('span','',t('模拟预览','SIMULATION')), state, expand);
     const panel = el('div','as-sim'), title = el('div'), code = el('small'), name = el('h3'), copy = el('div','as-copy');
     title.append(code, name);
-    copy.append(el('span','',t('轨道校准完成。下一次观测将在月面日出时开始。','Orbit calibrated. The next survey begins at lunar dawn.')),el('code','','sample(t + 5)'));
+    const steps=el('ol'), first=el('li'), second=el('li'), link=el('a','',t('观测记录','Survey log'));
+    link.title=t('链接与键盘焦点示例','Example link with keyboard focus');
+    first.append(t('检查轨迹文件 ','Check '),el('code','','orbit/track.ts'));
+    second.append(t('校准完成，查看','Calibrated. See '),link);
+    steps.append(first,second);
+    const table=el('table');
+    for(const [name,value,tag] of [[t('测站','Station'),'UTC','th'],[t('月面','Lunar'),'07:15','td'],[t('近地','Earth'),'19:30','td']]){
+      const row=table.insertRow();row.append(el(tag,'',name),el(tag,'',value));
+    }
+    copy.append(el('h2','',t('轨道观测','Orbit survey')),steps,table);
     // A schematic SVG, never a second renderer or a clone of the user's transcript.
     const ns='http://www.w3.org/2000/svg', map=document.createElementNS(ns,'svg');
     map.setAttribute('viewBox','0 0 400 300'); map.setAttribute('preserveAspectRatio','none'); map.setAttribute('aria-hidden','true');
@@ -186,12 +218,12 @@
       code.textContent=id+' / '+t(zh,en); name.textContent=label;
       state.textContent=(time==null?'':clock(time)+' · ')+ (live?t('动态','Live'):t('静态','Still'));
       panel.toggleAttribute('data-live',live);
-      const compact=cfg.astraDensity==='compact', relaxed=cfg.astraDensity==='relaxed';
+      const density=cfg.astraDensity==='compact'?'compact':cfg.astraDensity==='relaxed'?'relaxed':'normal';
       const style=panel.style;
-      style.setProperty('--lh',compact?'1.5':relaxed?'1.95':'1.75');
-      style.setProperty('--pad',compact?'8px':relaxed?'18px':'13px');
-      style.setProperty('--size',compact?'14px':relaxed?'16px':'15px');
-      style.setProperty('--read',cfg.astraFont==='system'?'system-ui, var(--ax-cn)':cfg.astraFont==='serif'?"Georgia,'Noto Serif SC',SimSun,serif":'var(--ax-mono)');
+      style.setProperty('--lh',`var(--ax-lh-${density})`);
+      style.setProperty('--size',`var(--ax-size-${density})`);
+      style.setProperty('--weight',phases.get(key)[4]?'400':'450');
+      style.setProperty('--read',cfg.astraFont==='system'?'var(--ax-font-system)':cfg.astraFont==='serif'?'var(--ax-font-serif)':'var(--ax-mono)');
       style.setProperty('--fill',cfg.astraGlass==='clear'?'81%':cfg.astraGlass==='soft'?'92%':'100%');
       style.setProperty('--period',1200/cfg.astraSpeed+'s');
       const route = cfg.astraPath==='wave'?'M15 141C15 11 385 271 385 141S15 271 15 141Z':cfg.astraPath==='drift'?'M58 137C64 2 340 2 350 136S38 276 58 137Z':'M21 190A183 47 -16 1 1 379 90A183 47 -16 1 1 21 190Z';
@@ -344,7 +376,7 @@
         field('astraFont',t('正文字体','Body font'),[['astra',t('孤星等宽','Astra Mono')],['system',t('系统黑体','System sans')],['serif',t('衬线','Serif')]]);
         field('astraDensity',t('阅读密度','Reading density'),[['compact',t('紧凑','Compact')],['normal',t('标准','Standard')],['relaxed',t('舒展','Relaxed')]]);
         field('astraGlass',t('面板质感','Surface'),[['solid',t('实色','Solid')],['soft',t('柔光','Soft')],['clear',t('通透','Clear')]]);
-        note(t('字体与密度仅调整对话正文，不改变代码字体或输入框。','Type and density apply to conversation text, not code or the editor.'));
+        note(t('正文与输入框使用所选字体，密度仅改变正文。代码仍用等宽字体。','The conversation and composer share the selected font. Density changes only the conversation. Code stays monospace.'));
         field('astraIntro',t('启动时播放序幕','Play opening on startup'));
         const replay=button(t('预览开屏动画','Preview opening'),()=>prologue(true));
         replay.disabled=!motion(config()); controls.append(replay);

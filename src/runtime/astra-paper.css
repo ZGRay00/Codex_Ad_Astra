@@ -1,0 +1,140 @@
+/* The reader owns its scroll surface. Never retarget host preview or transcript CSS. */
+html[data-cx-prism-astra] dialog[data-cx-prism-flow-ui].ax-flow-paper[open] {
+  --ax-gutter: clamp(14px, 3.5vw, 52px);
+  --ax-measure: 41em;
+  container: ax-paper / inline-size;
+  color-scheme: var(--ax-scheme); color: var(--ax-ink); background: var(--ax-pop);
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  position: fixed; inset: 0; margin: auto; padding: 0;
+  width: min(95vw, 1260px); height: min(93dvh, 1120px); min-width: 0;
+  max-width: 100vw; max-height: 100dvh; overflow: hidden; overscroll-behavior: contain;
+  border: 1px solid var(--ax-sideBorder); border-radius: 16px; box-shadow: var(--ax-press);
+  font: 540 13px/1.45 var(--ax-label); text-align: start; user-select: none;
+  &::backdrop { background: color-mix(in srgb, var(--ax-chrome) 66%, transparent); }
+  &[data-full] { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  &[data-wide] { --ax-measure: 100%; }
+  & *, & *::before, & *::after { box-sizing: border-box; }
+  & [hidden] { display: none !important; }
+  & button { font: inherit; min-height: 30px; border-radius: 7px; padding: 4px 10px; white-space: nowrap; }
+  & button[aria-pressed=true], & button[aria-expanded=true] {
+    color: var(--ax-accentStrong); background: var(--ax-accentSoft); border-color: var(--ax-accentRing);
+  }
+  & button.ax-flow-paper-save:not(:disabled), & button.ax-flow-paper-apply {
+    color: var(--ax-rowActiveInk); background: var(--ax-rowActiveBg); border-color: var(--ax-rowActiveBg);
+    &:hover { color: var(--ax-rowActiveInk); box-shadow: inset 0 -3px var(--ax-ochre); }
+  }
+  & :is(button, [tabindex], textarea):focus-visible { outline: 2px solid var(--ax-accentStrong); outline-offset: -2px; }
+  & :is(.ax-flow-paper-head, .ax-flow-paper-tools, .ax-flow-paper-foot, .ax-flow-paper-share-tools, .ax-flow-paper-pager) {
+    display: flex; align-items: center; gap: 6px; min-width: 0;
+  }
+  & .ax-flow-paper-head {
+    padding: 12px 18px 10px; background: var(--ax-bg2);
+    &::before { content: ''; width: 4px; height: 30px; background: var(--ax-edge); margin-inline-end: 6px; flex: none; }
+  }
+  & .ax-flow-paper-title { display: flex; flex-wrap: wrap; gap: 0 15px; align-items: baseline; min-width: 0; margin-inline-end: auto; }
+  & .ax-flow-paper-brand { color: var(--ax-ink3); font: 600 11px/1.4 var(--ax-display); letter-spacing: .11em; }
+  & .ax-flow-paper-name { font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .ax-flow-paper-tools {
+    flex-wrap: wrap; padding: 9px 18px; border-block: 1px solid var(--ax-lineSoft); grid-row: 2;
+    max-height: 29dvh; overflow: auto; overscroll-behavior: contain;
+    & button:not([aria-pressed=true], [aria-expanded=true], .ax-flow-paper-apply) { background: transparent; border-color: transparent; }
+    & button:not(:disabled):hover { border-color: var(--ax-accentRing); }
+  }
+  & .ax-flow-paper-share, & .ax-flow-paper-pager { margin-inline-end: auto; }
+  & .ax-flow-paper-share-tools { flex-wrap: wrap; }
+  & .ax-flow-paper-page { font: 600 12px/1.5 var(--ax-mono); padding-inline: 5px; white-space: nowrap; }
+  & .ax-flow-paper-body { grid-row: 3; display: flex; position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+  & :is(.ax-flow-paper-scroll, .ax-flow-paper-outline) {
+    min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-behavior: auto;
+    scrollbar-width: thin; scrollbar-color: var(--ax-sideBorder) transparent;
+  }
+  & .ax-flow-paper-outline {
+    flex: 0 0 clamp(205px, 24%, 280px); padding: 12px; background: var(--ax-bg2); border-inline-end: 1px solid var(--ax-line);
+    & .ax-flow-paper-outline-title { display: block; color: var(--ax-ink3); font-size: 12px; margin: 5px 10px 10px; }
+    & .ax-flow-paper-section {
+      display: block; text-align: start; white-space: normal; overflow-wrap: anywhere; margin-block: 2px;
+      width: 100%; color: var(--ax-ink2); background: transparent; border: 1px solid transparent;
+      padding: 7px 9px; padding-inline-start: calc(9px + var(--ax-depth) * 10px);
+      &[aria-current=location] { color: var(--ax-accentStrong); background: var(--ax-accentSoft); box-shadow: inset 3px 0 var(--ax-accent); }
+    }
+  }
+  & .ax-flow-paper-scroll {
+    flex: 1 1 auto; scrollbar-gutter: stable both-edges; background: var(--ax-elev); padding: 0 var(--ax-gutter); overflow-anchor: none;
+    & :is(.ax-flow-paper-article, .ax-flow-paper-source, .ax-flow-paper-draft, .ax-flow-paper-error) {
+      user-select: text; cursor: text; overflow-wrap: anywhere; color: var(--ax-ink);
+      &::selection, & *::selection { color: var(--ax-rowActiveInk); background: var(--ax-rowActiveBg); }
+    }
+  }
+  & .ax-flow-paper-error { font-size: 15px; color: var(--ax-warn); margin: 2em auto; }
+  & :is(.ax-flow-paper-article, .ax-flow-paper-source) {
+    width: min(100%, var(--ax-measure)); margin: auto; padding: var(--ax-gutter) 0 max(48px, 12dvh);
+    background: transparent; border: none; max-height: none; tab-size: 4;
+  }
+  & .ax-flow-paper-source {
+    font: 400 14px/1.8 var(--ax-mono); white-space: pre-wrap; overflow: visible;
+    width: min(100%, calc(var(--ax-measure) * 1.2));
+    & .ax-flow-paper-anchor { font-weight: 650; color: var(--ax-accentStrong); }
+  }
+  & .ax-flow-paper-article {
+    font: var(--ax-proseWeight) max(15px, var(--ax-chatSize))/1.75 system-ui, var(--ax-cn);
+    text-align: start; white-space: normal; word-break: normal;
+    & > :is(div,article,section) { margin:0; width:100%; padding:0; overflow:visible; }
+    & :is(div,article,section):first-child > :is(h1,h2,h3):first-child { margin-top:0; }
+    & :is(h1,h2,h3,h4,h5,h6) { margin: 1.65em 0 .65em; line-height: 1.4; font-weight: 690; text-wrap: pretty; }
+    & h1 { font-size: 1.95em; letter-spacing: -.025em; }
+    & h2 { font-size: 1.43em; border-bottom: 1px solid var(--ax-line); padding-bottom: .35em; }
+    & h2::before { content: ''; display: inline-block; width: 4px; height: .9em; margin-inline-end: .55em; background: var(--ax-accent); vertical-align: -.04em; }
+    & h3 { font-size: 1.23em; }
+    & :is(h4,h5,h6) { font-size: 1.06em; }
+    & :is(p, ul, ol, dl, figure, blockquote, pre, .ax-flow-paper-table) { margin: 0 0 1.05em; }
+    & :is(article, section, div, li, blockquote) > :first-child, & > :first-child { margin-top: 0; }
+    & :is(li, blockquote) > :last-child { margin-bottom: 0; }
+    & :is(strong,b,dt,th) { font-weight: 680; }
+    & :is(em,i) { font-style: italic; }
+    & :is(s,del) { text-decoration: line-through; }
+    & :is(figcaption,caption,small) { font-size: .9em; color: var(--ax-ink2); }
+    & :is(ul,ol) { padding-inline-start: 1.7em; list-style: disc outside; }
+    & ol { list-style-type: decimal; }
+    & li { margin-block: .35em; }
+    & li::marker { color: var(--ax-accentStrong); font-variant-numeric: tabular-nums; }
+    & li :is(ul,ol) { margin-block: .4em; }
+    & dd { margin-inline-start: 1.65em; }
+    & blockquote { border-inline-start: 3px solid var(--ax-ochre); color: var(--ax-ink2); padding: .8em 1em; background: var(--ax-glowSecondary); }
+    & blockquote blockquote { background: transparent; border-color: var(--ax-line); }
+    & hr { border: none; margin: 2em 0; height: 1px; background: var(--ax-line); }
+    & mark { color: inherit; background: var(--ax-accentSoft); }
+    & .ax-flow-paper-link { color: var(--ax-accentStrong); }
+    & .ax-flow-paper-selection { white-space: pre-wrap; }
+    & :is(code,kbd,pre) { font: 400 .91em/1.6 var(--ax-mono); }
+    & :is(code,kbd) { padding: .04em .27em; border: 1px solid var(--ax-line); background: var(--ax-codeBg); border-radius: 4px; }
+    & kbd { border-bottom-width: 2px; background: var(--ax-bg); }
+    & :is(pre,.ax-flow-paper-table) { max-width: 100%; overflow: auto; overscroll-behavior-inline: contain; border-radius: 9px; }
+    & pre { background: var(--ax-terminalBg); color: var(--ax-terminalInk); white-space: pre; padding: 1.1em 1.25em; }
+    & pre code { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; }
+    & .ax-flow-paper-table { border: 1px solid var(--ax-line); }
+    & table { border-collapse: collapse; min-width: 100%; font: inherit; font-size: .94em; font-variant-numeric: tabular-nums; }
+    & :is(td,th) { padding: .6em .9em; border-bottom: 1px solid var(--ax-lineSoft); min-width: 6em; text-align: start; vertical-align: top; }
+    & th, & tr:nth-child(even) { background: var(--ax-bg2); }
+  }
+  &[data-view=share] .ax-flow-paper-scroll { background: var(--ax-bg2); padding: 16px; }
+  & .ax-flow-paper-card { width: min(100%, 540px); margin: auto; box-shadow: var(--ax-press); }
+  & .ax-flow-paper-canvas { display: block; width: 100%; max-height: none; height: auto; }
+  & .ax-flow-paper-draft {
+    display: block; width: min(100%, 760px); height: 100%; resize: none; padding: 1em; margin: auto;
+    font: 400 14px/1.7 var(--ax-mono); background: var(--ax-elev); border: 1px solid var(--ax-line); border-radius: 8px;
+  }
+  & .ax-flow-paper-foot { grid-row: 4; padding: 10px 18px; border-top: 1px solid var(--ax-line); flex-wrap: wrap; justify-content: end; }
+  & .ax-flow-paper-status { flex: 1 1 210px; margin-inline-end: auto; color: var(--ax-ink2); font-size: 12px; overflow-wrap: anywhere; }
+  @container ax-paper (width < 720px) {
+    & .ax-flow-paper-outline { position: absolute; z-index: 1; inset: 0 auto 0 0; width: min(86%, 300px); box-shadow: var(--ax-press); }
+    & :is(.ax-flow-paper-head,.ax-flow-paper-tools,.ax-flow-paper-foot) { padding: 7px 10px; gap: 3px; }
+    & button { padding: 4px 7px; font-size: 12px; }
+    & .ax-flow-paper-brand { display: none; }
+    & .ax-flow-paper-share-tools { flex: 1 1 100%; gap: 3px; }
+    & .ax-flow-paper-status { flex-basis: 100%; max-height: 12dvh; overflow: auto; }
+    & .ax-flow-paper-scroll { scrollbar-gutter: auto; }
+  }
+  @media (forced-colors: active) {
+    & button[aria-pressed=true], & button[aria-current=location] { outline: 2px solid Highlight; }
+  }
+}

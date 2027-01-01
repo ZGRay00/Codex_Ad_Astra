@@ -770,7 +770,7 @@
     const rows=[['astraMission','任务进度','Tasks'],['astraCapsule','回合监控','Monitor'],['astraOrbit','动态星空','Animated sky'],
       ['astraGlow','鼠标跟随光晕','Pointer glow'],['astraRipple','鼠标点击波纹','Click ripples'],
       ['vialModule','上下文仪表','Context meter'],['smoothCaret','平滑光标','Smooth caret'],['astraFocus','焦点保护','Focus guard'],
-      ['astraReading','代码与差异','Code & diff'],['astraImages','图片标注','Image markup'],['astraDrafts','本窗草稿','Draft capture'],
+      ['astraReading','阅读、右键与导出','Reading, menu & export'],['astraImages','图片标注','Image markup'],['astraDrafts','本窗草稿','Draft capture'],
       ['astraDeck','工作台 · Alt+J','Flight deck · Alt+J'],['astraLibrary','收藏','Library',1],['astraOutline','目录','Outline',1],
       ['astraPrompts','模板','Prompts',1],['astraUsage','用量历史','Usage history',1],['astraOrganizer','定位与排序','Find & sort',1],['astraFleet','窗口与提醒','Windows & alerts',1]];
     const save=el('button','ax-module-save',tr('应用模块','Apply modules'));save.type='button';

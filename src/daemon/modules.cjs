@@ -38,6 +38,7 @@ function plan(config) {
     if(enabled['astra-dock'])styles.push('astra-dock.css');
     const ui=['drafts','reading','images'].filter(k=>flags[k]);
     if(ui.length)styles.push('astra-flow.css',...ui.map(k=>'astra-'+k+'.css'));
+    if(flags.reading)styles.push('astra-actions.css','astra-paper.css');
     hud.push('astra-hud.css');
     if(usage)hud.push('astra-usage.css');
     if(deck)hud.push('astra-workbench.css');

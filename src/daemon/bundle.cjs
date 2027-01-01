@@ -25,7 +25,8 @@ const fonts = [
 function loadRuntimeAssets(config) {
   const graph=plan(config);
   const {astra,styles,runtime,fragments,hud}=graph;
-  const names=[...styles,...runtime,...fragments.map(k=>'astra-'+k+'.js'),...hud];
+  const reading=graph.flags.reading ? ['astra-actions.js','astra-paper.js'] : [];
+  const names=[...styles,...runtime,...fragments.map(k=>'astra-'+k+'.js'),...reading,...hud];
   if(astra)names.push(...fonts.map(([,n])=>'fonts/'+n));
   const file=n=>path.join(RUNTIME_DIR,n);
   const signature=names.map(name=>{
@@ -35,6 +36,7 @@ function loadRuntimeAssets(config) {
   if(lastSignature===signature)return cachedAssets;
   const read=name=>fs.readFileSync(file(name),'utf8');
   const pieces=new Map(fragments.map(part=>[part,read('astra-'+part+'.js')]));
+  if(reading.length)pieces.set('reading',[pieces.get('reading'),...reading.map(read)].join('\n'));
   const scripts=runtime.map(name=>link(name,read(name),pieces));
   let css=styles.map(read).join('\n');
   if(astra){

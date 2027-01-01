@@ -154,17 +154,23 @@ html[data-cx-prism-astra="starfield"] {
   --ax-mono: 'AX-JB', var(--ax-cn);
   --ax-label: 'AX-Saira', var(--ax-cn);
   --ax-display: 'AX-Tektur', var(--ax-cn);
+  /* Also inherited by Studio's shadow tree, including unapplied previews. */
+  --ax-font-system: system-ui, var(--ax-cn);
+  --ax-font-serif: Georgia, 'Noto Serif SC', SimSun, serif;
+  --ax-size-compact: .875rem; --ax-lh-compact: 1.5;
+  --ax-size-normal: .9375rem; --ax-lh-normal: 1.65;
+  --ax-size-relaxed: 1rem; --ax-lh-relaxed: 1.95;
   --ax-reading: var(--ax-mono);
-  --ax-leading: 1.65;
-  --ax-chatSize: .9375rem;
+  --ax-leading: var(--ax-lh-normal);
+  --ax-chatSize: var(--ax-size-normal);
   --ax-bubblePadding: 13px 23px 13px 20px;
-  &[data-cx-prism-astra-font="system"] { --ax-reading: system-ui, var(--ax-cn); }
-  &[data-cx-prism-astra-font="serif"] { --ax-reading: Georgia, 'Noto Serif SC', SimSun, serif; }
+  &[data-cx-prism-astra-font="system"] { --ax-reading: var(--ax-font-system); }
+  &[data-cx-prism-astra-font="serif"] { --ax-reading: var(--ax-font-serif); }
   &[data-cx-prism-astra-density="compact"] {
-    --ax-leading: 1.5; --ax-chatSize: .875rem; --ax-bubblePadding: 8px 17px 8px 14px;
+    --ax-leading: var(--ax-lh-compact); --ax-chatSize: var(--ax-size-compact); --ax-bubblePadding: 8px 17px 8px 14px;
   }
   &[data-cx-prism-astra-density="relaxed"] {
-    --ax-leading: 1.95; --ax-chatSize: 1rem; --ax-bubblePadding: 17px 25px 17px 22px;
+    --ax-leading: var(--ax-lh-relaxed); --ax-chatSize: var(--ax-size-relaxed); --ax-bubblePadding: 17px 25px 17px 22px;
   }
   --ax-rail: clamp(236px, 15.7vw, 288px);
   --ax-red: var(--ax-accentStrong);
@@ -334,6 +340,36 @@ html[data-cx-prism-astra="starfield"] {
 
   --ax-sweep: 0ms;
   --ax-focus: 0ms;
+  --ax-focusRing: var(--ax-accentStrong);
+  @media (forced-colors: active) { --ax-focusRing: Highlight; }
+
+  /* Only the identified Radix menu surface. Keep native geometry, semantic
+   * action colours, permissions, host dialogs and embedded UI independent. */
+  &[data-cx-prism] [data-radix-menu-content][role="menu"]:not(
+    [data-cx-prism-ignore], [data-mcp-app-scroll-host], [data-cx-prism-ignore] *, [data-mcp-app-scroll-host] *, [data-conversation-role] *,
+    [contenteditable] *, .ProseMirror *, [data-code-editor] *, [data-diff-editor] *, .monaco-editor *, .monaco-diff-editor *,
+    .cm-editor *, .CodeMirror *, .xterm *, .ace_editor *, dialog *, [role="dialog"] *,
+    [role="alertdialog"] *, [aria-modal="true"] *) {
+    background-color: var(--ax-pop);
+    color: var(--ax-ink);
+    border-color: var(--ax-sideBorder);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--ax-sideBorder), var(--ax-press) !important;
+    & [role="separator"] { background-color: var(--ax-line); }
+    & :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not(
+      [data-destructive], [data-variant="destructive"], [class*="danger"], [class*="destructive"]) {
+      &:is([data-disabled], [aria-disabled="true"], :disabled) { cursor: not-allowed; opacity: .6; }
+      &:not([data-disabled], [aria-disabled="true"], :disabled) {
+        &:is([data-highlighted], :hover, :focus-visible, [aria-checked="true"]) { background-color: var(--ax-accentSoft); }
+        &:focus-visible { outline: 2px solid var(--ax-focusRing); outline-offset: -2px; }
+      }
+      & kbd { color: var(--ax-ink2); font: 500 .9em/1.4 var(--ax-mono); font-variant-numeric: tabular-nums; }
+    }
+    @media (forced-colors: active) {
+      outline: 1px solid CanvasText;
+      & [data-highlighted] { outline: 2px solid Highlight; outline-offset: -2px; }
+    }
+  }
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     &[data-cx-prism-astra-motion="on"]:not([data-cx-prism-motion="off"], [data-cx-prism-motion="subtle"],
       [data-cx-prism-win-blur="1"], [data-cx-prism-perf-mode="performance"]) {
@@ -518,6 +554,8 @@ html[data-cx-prism-astra="starfield"] {
   @scope (& [data-cx-prism-astra-surface]) to (:is([data-cx-prism-ignore], [data-cx-prism-composer],
     [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="dialog"], [role="menu"],
     [role="toolbar"], [data-radix-menu-content], button, [role="button"], textarea, select,
+    dialog, [role="alertdialog"], [role="listbox"], [aria-modal="true"], [data-code-block-controls],
+    .katex, math, mjx-container, .mermaid, svg, canvas,
     .ProseMirror, .monaco-editor, .monaco-diff-editor, .cm-editor, .CodeMirror, .xterm, .ace_editor,
     /* Desktop 26.1218 also marks the main timeline as an MCP scroll host.
      * Keep nested apps outside the scope, even inside that timeline. */
@@ -591,6 +629,63 @@ html[data-cx-prism-astra="starfield"] {
     }
   }
 
+  /* Open article layout for answers only. Do not add counters, rewrap text,
+   * resize the host scroll port or take over syntax colouring. */
+  :scope :is([data-conversation-role="assistant"], [data-final-response])
+    :is(.markdown, .prose, [data-message-content], [class*="MarkdownRoot-"]):not(
+      [data-conversation-role="user"] *, [data-user-message-bubble] *, [data-tool-call] *, [data-tool-call-card] *,
+      [data-terminal-output] *, [data-command-output] *, pre *, code *) {
+    & :is(h1, h2, h3) {
+      margin-block: 1.45em .52em; overflow-wrap: anywhere; scroll-margin-block-start: 1em;
+      &:first-child { margin-block-start: .12em; }
+    }
+    & h1 { font-size: 1.55em; line-height: 1.28; margin-block-end: .65em; }
+    & h2 {
+      font-size: 1.25em; padding: 0 0 .32em .65em;
+      border-bottom: 1px solid var(--ax-line);
+      background: linear-gradient(var(--ax-accentStrong), var(--ax-accentStrong)) left .18em / 3px 1em no-repeat;
+      &:dir(rtl) { padding-inline: .65em 0; background-position: right .18em; }
+    }
+    & h3 { font-size: 1.1em; font-weight: 680; margin-block-end: .35em; }
+    & :is(h1, h2, h3) + :is(h2, h3) { margin-block-start: .75em; }
+    & :is(h1, h2, h3) .markdown-prose-text { font-size: inherit; font-weight: inherit; line-height: inherit; }
+    & :is(p, li) strong { font-weight: 680; }
+    & :is(ol, ul):not([data-markdown-task-list]) { list-style-position: outside; }
+    & ol:not([data-markdown-task-list]) { padding-inline-start: max(2.2em, calc((var(--list-digits, 2) + 2) * 1ch)); }
+    & li::marker { font-variant-numeric: tabular-nums; }
+    & li + li, & li > :is(ol, ul) { margin-block-start: .35em; }
+    & li > p { margin-block: 0; }
+    & li > p + p, & p + :is(ul, ol), & :is(ul, ol) + p { margin-block-start: .8em; }
+    & blockquote {
+      margin-inline: 0; padding: .55em 1em; border-inline-start: 3px solid var(--ax-ochre);
+      background-color: color-mix(in srgb, var(--ax-ochre) 8%, transparent);
+      & > :first-child { margin-block-start: 0; }
+      & > :last-child { margin-block-end: 0; }
+      & blockquote { border-inline-start: 2px solid var(--ax-sideBorder); background: transparent; padding-block: .15em; }
+    }
+    & :is(a[href], code, kbd):not(pre *, samp *, [data-code-block] *, [style*="color"], [style*="background"]) {
+      overflow-wrap: anywhere;
+      &:is(code, kbd) { border: 1px solid var(--ax-line); border-radius: 5px; vertical-align: baseline; white-space: break-spaces; }
+      &:is(kbd) { background: var(--ax-elev); border-bottom: 2px solid var(--ax-sideBorder); font: 600 .87em/1.4 var(--ax-label); }
+    }
+    & :is(th, td) { padding: .42em .75em; border-block-end: 1px solid var(--ax-line); }
+    & tbody tr:hover > td { background-color: var(--ax-sideHover); }
+    & [data-markdown-table][data-scrollable="true"] > [data-horizontal-scroll] {
+      overscroll-behavior-inline: contain;
+      scrollbar-color: var(--ax-ink3) transparent;
+      background-image: linear-gradient(to right, var(--ax-bg), transparent), linear-gradient(to left, var(--ax-bg), transparent),
+        linear-gradient(to right, var(--ax-line), transparent), linear-gradient(to left, var(--ax-line), transparent);
+      background-size: 28px 100%, 28px 100%, 9px 100%, 9px 100%;
+      background-attachment: local, local, scroll, scroll;
+      background-position: left, right, left, right; background-repeat: no-repeat;
+    }
+    @media (forced-colors: none) {
+      & :is(p, li, strong, em, h1, h2, h3, blockquote, th, td, a[href], code, kbd, .markdown-prose-text):not(pre *, samp *)::selection {
+        background-color: var(--ax-rowActiveBg); color: var(--ax-rowActiveInk); text-shadow: none;
+      }
+    }
+  }
+
   /* Output groups can be siblings of turns. Require semantic markers in
    * a timeline or turn; never classify by prose, localized labels or index. */
   :scope :is([data-app-action-timeline-scroll], [data-pip-anchor-host="codex-main-thread"], .thread-scroll-container,
@@ -657,6 +752,20 @@ html[data-cx-prism-astra="starfield"] {
     }
   }
   } /* transcript scope */
+
+  /* The selected face belongs to the resolved chat composer even without the
+   * mission card. Leave line boxes, caret geometry and nested editors alone. */
+  & [data-cx-prism-astra-surface] [data-cx-prism-composer] .ProseMirror[contenteditable="true"]:not(
+    [data-cx-prism-ignore] *, [data-mcp-app-scroll-host] *, [data-conversation-role] *,
+    .ProseMirror *, .monaco-editor *, .cm-editor *, .CodeMirror *, .xterm *, .ace_editor *,
+    [data-code-editor] *, [data-diff-editor] *, dialog *, [role="dialog"] *, [role="menu"] *) {
+    font-family: var(--ax-reading) !important;
+    font-weight: var(--ax-proseWeight);
+    color: var(--ax-ink);
+    & :is(pre, code):not([contenteditable="false"] *, [data-cx-prism-ignore] *, [data-mcp-app-scroll-host] *) {
+      font-family: var(--ax-mono);
+    }
+  }
 
   /* Win the later dock background rule on the resolved composer only.
    * Keep the native editor, selection, footer and popovers independent. */

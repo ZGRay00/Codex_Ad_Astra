@@ -10,11 +10,6 @@ html[data-cx-prism-astra] [data-cx-prism-composer]::after {
     radial-gradient(circle,var(--ax-ink3) 0 1px,var(--ax-lineSoft) 2px,transparent 3px) 7px 7px/6px 6px no-repeat,
     radial-gradient(circle,var(--ax-ink3) 0 1px,var(--ax-lineSoft) 2px,transparent 3px) right 7px top 7px/6px 6px no-repeat;
 }
-/* Match the reading face, but retain native line boxes for IME and caret geometry. */
-html[data-cx-prism-astra] [data-cx-prism-composer] .ProseMirror {
-  font-family:var(--ax-reading) !important; font-weight:var(--ax-proseWeight); color:var(--ax-ink);
-}
-html[data-cx-prism-astra] [data-cx-prism-composer] .ProseMirror :is(pre,code) { font-family:var(--ax-mono) }
 html[data-cx-prism-astra] [data-cx-prism-composer] button[data-selected-reasoning-effort] {
   font-family:var(--ax-mono); font-weight:500; font-variant-numeric:tabular-nums;
 }
@@ -29,7 +24,7 @@ html[data-cx-prism-astra] .ax-mission {
 }
 .ax-mission :is(summary,.ax-objective,li) { display:flex;align-items:center;gap:10px }
 .ax-mission summary { list-style:none;cursor:pointer;padding:0 15px;min-height:38px;border-radius:13px;user-select:none }
-.ax-mission summary:focus-visible {outline:2px solid var(--ax-teal);outline-offset:2px}
+.ax-mission summary:focus-visible {outline:2px solid var(--ax-focusRing,var(--ax-accentStrong));outline-offset:2px}
 .ax-mission summary::-webkit-details-marker {display:none}
 .ax-mission summary:hover {background:color-mix(in srgb,var(--ax-teal) 7%,transparent)}
 .ax-mission svg {width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--ax-positive)}
