@@ -108,6 +108,20 @@ test('native opening: one per actual spawn, never on login, reuse or a duplicate
   opening();assert.match(messages.at(-1),/^INTRO L en 60 /);
   assert.match(Buffer.from(messages.at(-1).split(' ')[4],'base64').toString('utf8'),/^[A-Za-z ,]+\.$/);
 });
+test('native opening: one surface from spawn through host arrival; never replay after mount',()=>{
+  const cs=fs.readFileSync(new URL('../PrismResident.cs',import.meta.url),'utf8');
+  const intro=cs.slice(cs.indexOf('sealed class Intro'),cs.indexOf('sealed class Sky'));
+  assert.match(intro,/end==0 && elapsed.ElapsedMilliseconds<2000 &&[\s\S]*?\|\| ForegroundHost\(front\)/);
+  assert.match(intro,/ShowActivated=false/);
+  assert.doesNotMatch(intro,/\.Owner\s*=|Topmost\s*=\s*true|\.Activate\(|CenterScreen|Math.min\(760/i);
+  assert.match(intro,/EnsureHandle\(\);[\s\S]*if\(!CanShow\(initial\)\)return;\s*win\.Show\(\);[\s\S]*timer\.Tick/);
+  assert.equal(intro.match(/win\.Show\(\)/g)?.length,1);
+  assert.match(intro,/WorkArea\(out area\) : ClientArea\(host,out area\)/);
+  assert.match(intro,/if\(!ForegroundHost\(front\)\)return false;[\s\S]*host=front;/);
+  assert.match(intro,/if\(!arriving && next.Equals\(area\)\)return true;[\s\S]*SetWindowPos\(handle,IntPtr.Zero,[^;]+arriving\?0x10u:0x14u\)/);
+  assert.match(intro,/end!=0 \|\| ms>=12000[\s\S]*!Follow\(ref host,initial,handle,GetForegroundWindow\(\),ref area\)[\s\S]*timer\.Stop\(\)/);
+  assert.match(cs,/if\(msg=="BRIDGE" && opening!=null\)opening.bridge=true;\s*if\(msg=="PAINTED" \|\| msg=="MOUNTED"\)FinishIntro\(true\);/);
+});
 test('native opening: respects opt-out, quiet motion and performance settings',()=>{
   const messages=[],signal=s=>messages.push(s),cfg={...getDefaultConfig(),workspaceSkin:'astra',astraIntro:'on'};
   for(const patch of [{workspaceSkin:'classic'},{astraIntro:'off'},{motionLevel:'off'},{motionLevel:'subtle'},{performanceMode:'performance'}]) {

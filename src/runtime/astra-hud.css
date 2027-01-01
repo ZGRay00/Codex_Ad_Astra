@@ -50,6 +50,9 @@
 .drawer .seg-btn[aria-pressed='true'] {color:var(--ax-rowActiveInk);background:var(--ax-rowActiveBg)}
 .drawer .q-pct,.drawer .context-left {font-family:var(--ax-mono)}
 .capsule[data-mode='compact'] .ax-readings>:is(.ax-cache,.ax-total) {display:none}
+/* Dot has no Codex rollout. Leave workbench and settings reachable. */
+:host([data-ax-dot]) .capsule :is(.vial-box,.ax-cap-trigger) {display:none}
+:host([data-ax-dot][data-docked]) .capsule {height:26px;border-top:0;padding:0}
 @container ax-meter (max-width:610px) { .ax-readings>span,.vial-box .ax-context {gap:3px} }
 @container ax-meter (max-width:280px) { .ax-readings {display:none} .vial-box .ax-context {margin-right:auto} }
 @container ax-meter (max-width:160px) { .vial-box .ax-context :is(span,svg) {display:none} }

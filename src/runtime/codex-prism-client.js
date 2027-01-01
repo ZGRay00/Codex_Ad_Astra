@@ -1953,7 +1953,10 @@
     if (!next?.closest('main, [role="main"]')) return;
     setComposerRoot(next);
     const pane = next?.closest('main');
-    projectHome = Boolean(!telemetry.threadId && pane && ![...pane.querySelectorAll('[data-app-action-timeline-scroll]')].some((node) => node.getClientRects().length));
+    // Dot uses its own transcript and has no local rollout ID. It isn't project home.
+    const dot = !!next.closest('[data-dot-composer]');
+    hostEl.toggleAttribute('data-ax-dot', dot);
+    projectHome = Boolean(!dot && !telemetry.threadId && pane && ![...pane.querySelectorAll('[data-app-action-timeline-scroll]')].some((node) => node.getClientRects().length));
     if (projectHome) {
       if (overview.nextElementSibling !== next) next.before(overview);
       renderProjectOverview();
@@ -2184,7 +2187,7 @@
   });
 
   domObserver.observe(document.documentElement, {
-    attributes: true, attributeFilter: [...routeAttrs, 'aria-hidden', 'inert', 'contenteditable'], subtree: true, childList: true,
+    attributes: true, attributeFilter: [...routeAttrs, 'aria-hidden', 'inert', 'contenteditable', 'data-dot-composer'], subtree: true, childList: true,
   });
   for (const type of ['popstate', 'hashchange']) G.addEventListener(type, syncThread);
   for (const type of ['focus', 'blur']) G.addEventListener(type, syncFocus);

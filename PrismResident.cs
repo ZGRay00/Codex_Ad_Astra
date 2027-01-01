@@ -117,14 +117,19 @@ internal static class Resident {
         // Shell activation uses the registered family, not a version-specific WindowsApps path.
         Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"shell:AppsFolder\\"+Family+"!App"){UseShellExecute=false});
     }
-    // The native prologue is optional. Prepare on spawn, but only display over
-    // the foreground Codex client. Its window owns ours, never the reverse.
+    // One non-activating surface, from spawn to the first mounted workspace.
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
     [StructLayout(LayoutKind.Sequential)] struct Bounds { public int x,y,right,bottom; }
-    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window,out Bounds rect);
     [StructLayout(LayoutKind.Sequential)] struct Origin { public int x,y; }
+    [StructLayout(LayoutKind.Sequential)] struct MonitorInfo { public int size; public Bounds screen,work; public int flags; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out Origin point);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Origin point,int fallback);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window,out Bounds rect);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window,ref Origin point);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
     static Intro opening;
     static void FinishIntro(bool success) {
         if(opening!=null){opening.end=success?1:2;opening=null;}
@@ -153,57 +158,78 @@ internal static class Resident {
             try {using(var p=Process.GetProcessById(id))return p.ProcessName.Equals("ChatGPT",StringComparison.OrdinalIgnoreCase) && IsHost(p);}
             catch {return false;}
         }
+        readonly IntPtr launchFront=GetForegroundWindow();
+        bool CanShow(IntPtr front) {
+            return end==0 && elapsed.ElapsedMilliseconds<2000 &&
+                (front==launchFront || front==IntPtr.Zero || launchFront==IntPtr.Zero || ForegroundHost(front));
+        }
+        static bool WorkArea(out Bounds area) {
+            Origin cursor;var info=new MonitorInfo{size=Marshal.SizeOf(typeof(MonitorInfo))};
+            bool ok=GetCursorPos(out cursor) && GetMonitorInfo(MonitorFromPoint(cursor,2),ref info);
+            area=info.work;return ok;
+        }
+        static bool ClientArea(IntPtr host,out Bounds area) {
+            var pt=new Origin();area=new Bounds();
+            if(IsIconic(host) || !IsWindowVisible(host) || !GetClientRect(host,out area) ||
+                area.right<360 || area.bottom<260 || !ClientToScreen(host,ref pt))return false;
+            area.x=pt.x;area.y=pt.y;area.right+=pt.x;area.bottom+=pt.y;return true;
+        }
+        static bool Follow(ref IntPtr host,IntPtr initial,IntPtr handle,IntPtr front,ref Bounds area) {
+            bool arriving=front!=IntPtr.Zero && front!=handle && front!=host;
+            if(arriving) {
+                if(host==IntPtr.Zero && front==initial)return true;
+                if(!ForegroundHost(front))return false; // switched to another application
+                host=front;
+            }
+            if(host==IntPtr.Zero)return true;
+            Bounds next;
+            if(!ClientArea(host,out next))return false;
+            if(!arriving && next.Equals(area))return true;
+            area=next;
+            // Raise only our own window on hand-off, even when both rectangles match.
+            // HWND_TOP (not TOPMOST), SWP_NOACTIVATE; later resizes keep the Z order.
+            return SetWindowPos(handle,IntPtr.Zero,area.x,area.y,area.right-area.x,area.bottom-area.y,arriving?0x10u:0x14u);
+        }
         void Run() {
             // No message pump or idle renderer is retained between cold starts.
             Window win=null;
             try {
-                if(end!=0 || SystemParameters.HighContrast || !SystemParameters.ClientAreaAnimation)return;
+                if(!CanShow(GetForegroundWindow()) || SystemParameters.HighContrast || !SystemParameters.ClientAreaAnimation)return;
                 var sky=new Sky(dark,zh,quote);
-                var skip=new Button{Content=zh?"跳过  ·  Esc":"Skip  ·  Esc",FontSize=12,Padding=new Thickness(12,5,12,5),
+                var skip=new Button{Content=zh?"跳过":"Skip",FontSize=12,Padding=new Thickness(12,5,12,5),
                     Margin=new Thickness(20),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,
                     Foreground=sky.ink,Background=sky.paper,BorderBrush=sky.signal,Cursor=System.Windows.Input.Cursors.Hand};
                 var grid=new Grid();grid.Children.Add(sky);grid.Children.Add(skip);
                 win=new Window{Title="Ad Astra",ShowInTaskbar=false,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
-                    AllowsTransparency=true,Content=grid,WindowStartupLocation=WindowStartupLocation.Manual};
+                    ShowActivated=false,Background=sky.paper,Content=grid,WindowStartupLocation=WindowStartupLocation.Manual};
                 skip.Click+=delegate{end=2;};
                 win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;end=2;}};
                 win.Closed+=delegate{end=2;};
-                IntPtr owner=IntPtr.Zero,handle=IntPtr.Zero;
-                var helper=new WindowInteropHelper(win);
+                sky.Frame(0,bridge);
+                var handle=new WindowInteropHelper(win).EnsureHandle();
+                // WPF can take longer than the app. A missed splash stays missed.
+                var initial=GetForegroundWindow();
+                if(initial==IntPtr.Zero)initial=launchFront;
+                var host=ForegroundHost(initial)?initial:IntPtr.Zero;
+                Bounds area;
+                if(!(host==IntPtr.Zero ? WorkArea(out area) : ClientArea(host,out area)))return;
+                var px=HwndSource.FromHwnd(handle).CompositionTarget.TransformFromDevice;
+                win.Left=area.x*px.M11;win.Top=area.y*px.M22;
+                win.Width=(area.right-area.x)*px.M11;win.Height=(area.bottom-area.y)*px.M22;
+                if(!CanShow(initial))return;
+                win.Show();
                 var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(1000.0/fps)};
-                double fade=-1;
                 timer.Tick+=delegate{
                     double ms=elapsed.Elapsed.TotalMilliseconds;
-                    IntPtr front=GetForegroundWindow();
-                    if(end==2 || ms>=12000 || (owner==IntPtr.Zero && end!=0) || SystemParameters.HighContrast || !SystemParameters.ClientAreaAnimation) {
+                    if(end!=0 || ms>=12000 || SystemParameters.HighContrast || !SystemParameters.ClientAreaAnimation ||
+                       !Follow(ref host,initial,handle,GetForegroundWindow(),ref area)) {
                         timer.Stop();timer.Dispatcher.InvokeShutdown();return;
-                    }
-                    if(owner==IntPtr.Zero) {
-                        if(!ForegroundHost(front))return;
-                        owner=front;
-                    }
-                    Bounds rect;var origin=new Origin();
-                    if((front!=owner && front!=handle) || IsIconic(owner) || !GetClientRect(owner,out rect) ||
-                       rect.right<360 || rect.bottom<260 || !ClientToScreen(owner,ref origin)) {end=2;return;}
-                    if(handle==IntPtr.Zero) {
-                        helper.Owner=owner;handle=helper.EnsureHandle();
-                    }
-                    var px=HwndSource.FromHwnd(handle).CompositionTarget.TransformFromDevice;
-                    win.Left=origin.x*px.M11;win.Top=origin.y*px.M22;win.Width=rect.right*px.M11;win.Height=rect.bottom*px.M22;
-                    if(!win.IsVisible) {
-                        if(end!=0 || GetForegroundWindow()!=owner){end=2;return;}
-                        win.Show();
-                    }
-                    if(end==1) {
-                        if(fade<0)fade=ms;
-                        win.Opacity=Math.Max(0,1-(ms-fade)/180);
-                        if(win.Opacity==0)end=2;
                     }
                     sky.Frame(ms/1000,bridge);
                 };
                 timer.Start();Dispatcher.Run();
             } catch { /* Never hold up startup on a display or window race. */ }
-            finally {if(win!=null && win.IsVisible)try{win.Close();}catch{}}
+            finally {if(win!=null)try{win.Close();}catch{}}
         }
     }
     // Same grid, tilted orbit, dial and three-colour registration strip as

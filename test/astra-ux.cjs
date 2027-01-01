@@ -64,6 +64,8 @@ module.exports = async ({expr,resize,config,frames,shot}) => {
     await run(`q('.ax-flow-wrap').click();q('.ax-flow-download').click();area.scrollTop=0`);await frames();
     await check(`q('pre[data-ax-wrap]')&&fixture.files.at(-1)[0]==='snippet.txt'`,'wrap and save');
     await run(`menu('#pick');act('changes')`);
+    // Let scrollIntoView deliver its scroll event before opening the next menu.
+    await frames();
     await check(`document.activeElement===q('[data-review-path]')`,'scoped file reached');
     await run(`const file=q('[data-review-path]');file.removeAttribute('data-review-path');file.ariaLabel='View changes';file.onclick=()=>fixture.review=true;menu('#pick')`);
     await check(`q('.ax-flow-menu [data-action=changes]').textContent.includes('会话审阅')`,'thread review not mislabeled as per-turn');

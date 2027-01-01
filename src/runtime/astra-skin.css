@@ -486,6 +486,47 @@ html[data-cx-prism-astra="starfield"] {
     & .ax-ticks::before { content: var(--ax-legend); right: 7vw; top: 12%; opacity: 0.65; }
   }
 
+  /* Dot embeds a second messaging theme inside the shell. Match both roots,
+   * including the pre-composer state, without opening the generic MCP scope. */
+  & .messaging-root.messaging-embedded:has([data-dot-composer], .message-row[data-dot-message]):not(
+    [data-floating], [data-floating] *, [data-mcp-app-scroll-host] *, [data-cx-prism-ignore] *) {
+    /* The inner root sets its own palette inline, including timestamp and action inks. */
+    --color-background-primary: var(--ax-bg) !important;
+    --color-background-secondary: var(--ax-elev) !important;
+    --color-background-tertiary: var(--ax-bg2) !important;
+    --color-background-secondary-soft-alpha: var(--ax-codeBg) !important;
+    --color-background-secondary-ghost-hover: var(--ax-sideHover) !important;
+    --color-background-message-reaction: var(--ax-elev) !important;
+    --color-text-primary: var(--ax-ink) !important;
+    --color-text-secondary: var(--ax-ink2) !important;
+    --color-text-tertiary: var(--ax-ink3) !important;
+    --color-border-primary: var(--ax-sideBorder) !important;
+    --color-border-secondary: var(--ax-line) !important;
+    --codex-row-hover: var(--ax-elev) !important;
+    --messaging-outgoing-background: var(--ax-bg2) !important;
+    --messaging-outgoing-foreground: var(--ax-ink) !important;
+    color: var(--ax-ink);
+    background-color: var(--ax-bg);
+    /* Let the orbital plate show through the inner viewport, not the desktop. */
+    [data-cx-prism-astra-surface] &, & > .thread-pane:not([data-cx-prism-astra-surface]) { background-color: transparent; }
+    @scope (& .messages-scroll:not([data-mcp-app-scroll-host] *) > .message-list)
+      to (:is([data-mcp-app-scroll-host], [data-dot-answer-card], [data-option-picker-choice], [data-cx-prism-ignore])) {
+      :scope > .message-row .message-bubble:not(.assistant-bubble) {
+        background-color: var(--ax-elev);
+        color: var(--ax-ink);
+        box-shadow: inset 0 0 0 1px var(--ax-line);
+        & .message-text:not(.big-emoji) { font: var(--ax-chatSize)/var(--ax-leading) var(--ax-reading); }
+        & .message-markdown a { color: var(--ax-accentStrong); text-decoration: underline; }
+        & .message-markdown :not(pre) > code { background-color: var(--ax-codeBg); }
+        & .message-markdown blockquote { border-inline-start-color: var(--ax-accentStrong); }
+      }
+      :scope > .message-row.self:not(.assistant) .message-bubble {
+        background-color: var(--ax-bg2);
+        box-shadow: inset 0 0 0 1px var(--ax-accentRing);
+      }
+    }
+  }
+
   /* Home-only letterhead, behind native controls and out of document flow. */
   & .ax-rhine-imprint { display:none; }
   & .cx-prism-astra-plate[data-ax-home] {

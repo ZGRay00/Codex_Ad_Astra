@@ -341,6 +341,7 @@ const report=[];
  assert(await expr(`document.querySelector('.cx-prism-release-banner').hidden`));
  await resize(480,700);
  assert(await expr(`!document.querySelector('.ax-rhine-imprint').offsetWidth && document.querySelector('.ComposerLayoutRoot').getBoundingClientRect().bottom<=innerHeight`));
+ await require('./astra-dot.cjs')({expr,config,frames,shot});
  assert(await expr(b.buildTeardownExpression()));
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(folder,'layouts.json'),JSON.stringify(report,null,2));console.log('layouts:',report.length,'keyboard:',report.filter(r=>r.open!==null).length,'lifecycle: passed');
 })().catch(e=>{console.error(e,errors);process.exitCode=1}).finally(()=>{sessionId=undefined;void call('Browser.close')});
